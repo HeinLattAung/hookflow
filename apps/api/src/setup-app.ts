@@ -1,18 +1,21 @@
 import type { ApiEnv } from '@hookflow/config';
-import {
-  type INestApplication,
-  StandardSchemaValidationPipe,
-} from '@nestjs/common';
+import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 
+/** The events route needs the exact bytes that were sent. */
+export const APP_OPTIONS = { rawBody: true };
+
 /** Everything main.ts and the e2e tests must configure identically. */
-export function setupApp(app: INestApplication): void {
+export function setupApp(app: NestExpressApplication): void {
   const config = app.get<ConfigService<ApiEnv, true>>(ConfigService);
 
   app.use(helmet());
+  // Also the limit for event data. A larger body gets a 413.
+  app.useBodyParser('json', { limit: '256kb' });
   app.use(cookieParser());
   app.enableCors({
     origin: config.get('CORS_ORIGIN', { infer: true }),

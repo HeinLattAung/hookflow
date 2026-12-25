@@ -1,6 +1,6 @@
 # Architecture
 
-This is the target design. The process layout, infrastructure, [database schema](database.md) and [authentication](authentication.md) exist today.
+This is the target design. The process layout, infrastructure, [database schema](database.md), [authentication](authentication.md) and [event ingestion](ingestion.md) exist today, up to the queue.
 
 ```mermaid
 flowchart TD

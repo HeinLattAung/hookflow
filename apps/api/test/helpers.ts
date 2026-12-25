@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { MemberRole } from '@hookflow/database';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
-import { setupApp } from '../src/setup-app.js';
+import { APP_OPTIONS, setupApp } from '../src/setup-app.js';
 
 export const PASSWORD = 'correct horse battery staple';
 
@@ -13,7 +14,7 @@ export async function createApp(): Promise<INestApplication<App>> {
   const module = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();
-  const app = module.createNestApplication<INestApplication<App>>();
+  const app = module.createNestApplication<NestExpressApplication>(APP_OPTIONS);
   setupApp(app);
   await app.init();
   return app;

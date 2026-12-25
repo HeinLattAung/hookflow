@@ -1,0 +1,45 @@
+import {
+  ALL_EVENTS,
+  EVENT_TYPE_MAX_LENGTH,
+  EVENT_TYPE_PATTERN,
+} from '@hookflow/shared';
+import { z } from 'zod';
+
+export const eventTypeSchema = z
+  .string()
+  .max(EVENT_TYPE_MAX_LENGTH)
+  .regex(EVENT_TYPE_PATTERN, 'must look like order.created');
+
+// Step 7 adds the address checks against private networks (SSRF).
+const urlSchema = z
+  .url({ protocol: /^https?$/ })
+  .max(2048)
+  .refine((value) => {
+    // Runs even if the format check failed, so the URL may not parse.
+    const url = URL.parse(value);
+    return !url?.username && !url?.password;
+  }, 'must not contain a username or password');
+
+const fields = {
+  url: urlSchema,
+  description: z.string().trim().max(500),
+  enabled: z.boolean(),
+  subscribedEvents: z
+    .array(z.union([z.literal(ALL_EVENTS), eventTypeSchema]))
+    .min(1)
+    .max(100)
+    .refine((types) => new Set(types).size === types.length, 'has duplicates'),
+};
+
+export const createEndpointSchema = z.strictObject({
+  ...fields,
+  description: fields.description.default(''),
+  enabled: fields.enabled.default(true),
+});
+export type CreateEndpointInput = z.infer<typeof createEndpointSchema>;
+
+export const updateEndpointSchema = z
+  .strictObject(fields)
+  .partial()
+  .refine((input) => Object.keys(input).length > 0, 'nothing to change');
+export type UpdateEndpointInput = z.infer<typeof updateEndpointSchema>;

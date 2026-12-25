@@ -7,19 +7,23 @@
     "dev": "nest start --watch",
     "build": "nest build",
     "start": "node dist/main.js",
-    "lint": "oxlint --type-aware --deny-warnings src/",
+    "lint": "oxlint --type-aware --deny-warnings src/ test/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "clean": "rm -rf dist coverage"
+    "clean": "rm -rf dist coverage",
+    "test:integration": "vitest run --config ./vitest.config.integration.ts"
   },
   "dependencies": {
+    "@hookflow/config": "workspace:*",
     "@nestjs/common": "^12.0.1",
+    "@nestjs/config": "^12.1.2",
     "@nestjs/core": "^12.0.1",
+    "bullmq": "^6.9.2",
+    "ioredis": "^6.2.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "@hookflow/config": "workspace:*",
-    "@nestjs/config": "^12.1.2",
-    "ioredis": "^6.2.0"
+    "@hookflow/shared": "workspace:*",
+    "@hookflow/database": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",

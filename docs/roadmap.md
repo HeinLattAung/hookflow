@@ -5,7 +5,7 @@ One step at a time: design, build, test, report the remaining risks, get approva
 - [x] 1. Foundation: monorepo, Docker, PostgreSQL, Redis, Next.js, NestJS
 - [x] 2. Database: Prisma, ERD, schema, migrations, indexes, multi-tenancy
 - [x] 3. Authentication: JWT, refresh tokens, organizations, RBAC, API keys
-- [ ] 4. Event ingestion: event API, idempotency, transactional outbox
+- [x] 4. Event ingestion: event API, idempotency, transactional outbox
 - [ ] 5. Delivery: BullMQ workers, HMAC signatures, HTTP delivery
 - [ ] 6. Reliability: retries with backoff and jitter, dead letters, replay, crash recovery
 - [ ] 7. Security: SSRF protection, rate limiting, secret encryption and rotation

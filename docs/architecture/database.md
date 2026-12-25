@@ -110,7 +110,7 @@ This leaves one gap: a list query that forgets its `project_id` filter. Every li
 
 ## How an event moves through the tables
 
-**Accept.** One transaction claims the idempotency key, inserts the event, and inserts one delivery and one outbox row per subscribed endpoint. The API returns 202 after the commit. Endpoints per project need a cap (50 to start) to keep this transaction short.
+**Accept.** One transaction claims the idempotency key, inserts the event, and inserts one delivery and one outbox row per subscribed endpoint. The API returns 202 after the commit. A project can have at most 50 endpoints, to keep this transaction short.
 
 If the idempotency key exists, the stored request hash decides: the same body returns the original event ID, and a different body is an error.
 

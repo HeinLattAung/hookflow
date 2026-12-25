@@ -7,6 +7,10 @@ import { ApiKeysService } from './api-keys/api-keys.service.js';
 import { AuditController } from './audit/audit.controller.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { EndpointsController } from './endpoints/endpoints.controller.js';
+import { EndpointsService } from './endpoints/endpoints.service.js';
+import { EventsController } from './events/events.controller.js';
+import { EventsService } from './events/events.service.js';
 import { HealthController } from './health/health.controller.js';
 import { MembersService } from './organizations/members.service.js';
 import { OrganizationsController } from './organizations/organizations.controller.js';
@@ -29,6 +33,8 @@ import { ProjectsService } from './projects/projects.service.js';
     OrganizationsController,
     ProjectsController,
     ApiKeysController,
+    EndpointsController,
+    EventsController,
     AuditController,
   ],
   providers: [
@@ -36,6 +42,8 @@ import { ProjectsService } from './projects/projects.service.js';
     MembersService,
     ProjectsService,
     ApiKeysService,
+    EndpointsService,
+    EventsService,
   ],
 })
 export class AppModule {}

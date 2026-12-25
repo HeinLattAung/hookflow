@@ -2,10 +2,14 @@ import type { ApiEnv } from '@hookflow/config';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
-import { setupApp } from './setup-app.js';
+import { APP_OPTIONS, setupApp } from './setup-app.js';
 
-const app = await NestFactory.create(AppModule);
+const app = await NestFactory.create<NestExpressApplication>(
+  AppModule,
+  APP_OPTIONS,
+);
 setupApp(app);
 
 const config = app.get<ConfigService<ApiEnv, true>>(ConfigService);

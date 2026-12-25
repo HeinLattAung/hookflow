@@ -18,6 +18,6 @@ Date: 2026-12-26. Status: accepted.
 
 **No hosted services.** The Nest template's `@nestjs/observe` (external telemetry) and `@nestjs/mau` (deployment) were removed. Prometheus and Grafana run locally in step 9.
 
-## Open question
+## Outbox and idempotency are built by hand
 
-Nest 12 ships `@nestjs/outbox`, `@nestjs/idempotency` and `@nestjs/webhooks`. Decide in steps 4 and 5 whether to use them or build these parts by hand to demonstrate the patterns.
+Nest 12 ships `@nestjs/outbox`, `@nestjs/idempotency` and `@nestjs/webhooks`. Step 4 built the outbox and idempotency by hand, because they are the core of this product and the tables were already designed around them. Decide on `@nestjs/webhooks` in step 5.

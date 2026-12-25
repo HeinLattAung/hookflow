@@ -2,7 +2,9 @@ import { resolve } from 'node:path';
 import { parseWorkerEnv } from '@hookflow/config';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { RedisService } from './redis/redis.service.js';
+import { PrismaService } from './database/prisma.service.js';
+import { DeliveryQueue } from './outbox/delivery-queue.js';
+import { OutboxPublisher } from './outbox/outbox-publisher.js';
 
 @Module({
   imports: [
@@ -12,6 +14,6 @@ import { RedisService } from './redis/redis.service.js';
       validate: parseWorkerEnv,
     }),
   ],
-  providers: [RedisService],
+  providers: [PrismaService, DeliveryQueue, OutboxPublisher],
 })
 export class AppModule {}

@@ -2,7 +2,7 @@
 
 A webhook delivery platform, similar in concept to Svix. Applications send events to one API; HookFlow signs them, delivers them to every subscribed endpoint, and retries or replays the ones that fail.
 
-**Status: in progress.** Accounts, organizations, roles, projects, API keys and the audit log work through the API. Event ingestion and delivery are not built yet; see the [roadmap](docs/roadmap.md).
+**Status: in progress.** Accounts, organizations, roles, projects, API keys, endpoints and event ingestion work through the API. Accepted events reach the queue, but nothing sends them yet. Delivery is step 5; see the [roadmap](docs/roadmap.md).
 
 ## Run it
 
@@ -41,4 +41,4 @@ If port 5432 or 6379 is taken, change `POSTGRES_PORT` or `REDIS_PORT` in `.env`,
 | `packages/shared`   | Constants shared between apps                 |
 | `packages/sdk`      | Node.js SDK (types only so far)               |
 
-Design: [architecture](docs/architecture/overview.md), [database](docs/architecture/database.md), [authentication](docs/architecture/authentication.md) and [decisions](docs/decisions).
+Design: [architecture](docs/architecture/overview.md), [database](docs/architecture/database.md), [authentication](docs/architecture/authentication.md), [event ingestion](docs/architecture/ingestion.md) and [decisions](docs/decisions).
