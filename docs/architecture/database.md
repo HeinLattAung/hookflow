@@ -150,7 +150,7 @@ This update must match the `attempt_count` from the claim. A worker that stalled
 
 **No row-level security yet.** PostgreSQL could filter every query by tenant, but each request would need a transaction that sets the tenant, plus separate database roles for the API and worker. It can be added later without changing the tables.
 
-**Soft delete only for projects and endpoints**, because history refers to them.
+**Soft delete only for projects and endpoints**, because history refers to them. A deleted project frees its slug.
 
 ## Indexes
 

@@ -7,7 +7,6 @@ const valid = {
   ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
   CORS_ORIGIN: 'http://localhost:3000',
   JWT_ACCESS_SECRET: 'a'.repeat(64),
-  JWT_REFRESH_SECRET: 'b'.repeat(64),
 };
 
 describe('environment validation', () => {

@@ -17,6 +17,9 @@ Webhook delivery platform, built as a portfolio project for full stack and backe
 - `pnpm check` must pass before a commit.
 - Nest 12 is ESM only: relative imports end in `.js`, tests use Vitest (`vi.fn()`). Its docs are indexed at https://docs.nestjs.com/llms.txt.
 - For Next.js, follow `apps/dashboard/AGENTS.md`.
+- Every route with `:organizationId` or `:projectId` needs `@RequireRole()`. Read `docs/architecture/authentication.md` before adding routes.
+- Validate request input with a Zod `strictObject` through `@Body({ schema })`. A `@Body()` without a schema is not validated.
+- Record an audit entry in the same transaction as every administrative change.
 - Validate new environment variables in `packages/config` and add them to `.env.example`.
 - Database: read `docs/architecture/database.md` first. Prisma cannot see check constraints and some indexes, so read generated migrations before applying them. Never edit an applied migration.
 - Read and write `events.payload` with raw SQL as text. The Prisma client corrupts large numbers.

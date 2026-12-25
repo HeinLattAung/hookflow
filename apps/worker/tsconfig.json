@@ -7,6 +7,8 @@
     "rootDir": ".",
     "outDir": "./dist",
     "incremental": true,
-    "types": ["vitest/globals", "node"]
+    "types": ["vitest/globals", "node"],
+    "declaration": false,
+    "declarationMap": false
   }
 }

@@ -10,7 +10,7 @@ Date: 2026-12-26. Status: accepted.
 
 **Redis uses `noeviction` and AOF.** When full, it rejects writes instead of silently dropping jobs.
 
-**Configuration fails at startup.** Each process validates its own variables and reports bad ones by name, never by value. The worker's parsed configuration leaves out the JWT secrets.
+**Configuration fails at startup.** Each process validates its own variables and reports bad ones by name, never by value. The worker's parsed configuration leaves out the JWT secret.
 
 **Zod instead of class-validator.** One validation library covers environment variables, and later request bodies.
 

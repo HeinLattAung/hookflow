@@ -10,6 +10,7 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { Public } from '../auth/request-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 
 const statusSchema = {
@@ -17,6 +18,7 @@ const statusSchema = {
 };
 
 @ApiTags('health')
+@Public()
 @Controller('health')
 export class HealthController {
   private readonly logger = new Logger(HealthController.name);

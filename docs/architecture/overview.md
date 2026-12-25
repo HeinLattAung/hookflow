@@ -1,6 +1,6 @@
 # Architecture
 
-This is the target design. Only the process layout, infrastructure and [database schema](database.md) exist today.
+This is the target design. The process layout, infrastructure, [database schema](database.md) and [authentication](authentication.md) exist today.
 
 ```mermaid
 flowchart TD

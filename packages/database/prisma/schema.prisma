@@ -122,7 +122,7 @@ model Project {
   replayRequests ReplayRequest[]
   auditLogs      AuditLog[]
 
-  @@unique([organizationId, slug])
+  @@unique([organizationId, slug], map: "projects_active_slug_key", where: raw("deleted_at IS NULL"))
   /// Target of the audit_logs foreign key.
   @@unique([organizationId, id])
   @@map("projects")

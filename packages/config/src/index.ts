@@ -21,7 +21,6 @@ const apiSchema = baseSchema.extend({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   CORS_ORIGIN: z.url({ protocol: /^https?$/ }),
   JWT_ACCESS_SECRET: secret,
-  JWT_REFRESH_SECRET: secret,
 });
 
 export type ApiEnv = z.infer<typeof apiSchema>;

@@ -13,7 +13,6 @@ umask 077
 sed \
   -e "s|__POSTGRES_PASSWORD__|$(openssl rand -hex 32)|g" \
   -e "s|__JWT_ACCESS_SECRET__|$(openssl rand -hex 32)|" \
-  -e "s|__JWT_REFRESH_SECRET__|$(openssl rand -hex 32)|" \
   -e "s|__ENCRYPTION_KEY__|$(openssl rand -base64 32)|" \
   .env.example > .env
 echo "Created .env with random secrets."
