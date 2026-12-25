@@ -1,15 +1,49 @@
-import { Controller, Get } from '@nestjs/common';
-import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Inject,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import {
+  ApiOkResponse,
+  ApiServiceUnavailableResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { PrismaService } from '../database/prisma.service.js';
+
+const statusSchema = {
+  schema: { type: 'object', properties: { status: { type: 'string' } } },
+};
 
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
-  /** Liveness only: it says the process responds, not that its dependencies do. */
+  private readonly logger = new Logger(HealthController.name);
+
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  /** Liveness: the process responds. It says nothing about its dependencies. */
   @Get()
-  @ApiOkResponse({
-    schema: { type: 'object', properties: { status: { type: 'string' } } },
-  })
-  check(): { status: 'ok' } {
+  @ApiOkResponse(statusSchema)
+  live(): { status: 'ok' } {
+    return { status: 'ok' };
+  }
+
+  /**
+   * Readiness: the API can serve requests. Redis is left out on purpose, because
+   * the API must keep accepting events while Redis is down.
+   */
+  @Get('ready')
+  @ApiOkResponse(statusSchema)
+  @ApiServiceUnavailableResponse({ description: 'PostgreSQL is unreachable' })
+  async ready(): Promise<{ status: 'ok' }> {
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+    } catch (error) {
+      this.logger.error('PostgreSQL is unreachable', error);
+      throw new ServiceUnavailableException('PostgreSQL is unreachable');
+    }
     return { status: 'ok' };
   }
 }

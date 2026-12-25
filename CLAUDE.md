@@ -18,3 +18,5 @@ Webhook delivery platform, built as a portfolio project for full stack and backe
 - Nest 12 is ESM only: relative imports end in `.js`, tests use Vitest (`vi.fn()`). Its docs are indexed at https://docs.nestjs.com/llms.txt.
 - For Next.js, follow `apps/dashboard/AGENTS.md`.
 - Validate new environment variables in `packages/config` and add them to `.env.example`.
+- Database: read `docs/architecture/database.md` first. Prisma cannot see check constraints and some indexes, so read generated migrations before applying them. Never edit an applied migration.
+- Read and write `events.payload` with raw SQL as text. The Prisma client corrupts large numbers.

@@ -14,15 +14,16 @@
     "clean": "rm -rf dist coverage"
   },
   "dependencies": {
+    "@hookflow/config": "workspace:*",
+    "@hookflow/database": "workspace:*",
     "@nestjs/common": "^12.0.1",
+    "@nestjs/config": "^12.1.2",
     "@nestjs/core": "^12.0.1",
     "@nestjs/platform-express": "^12.0.1",
-    "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1",
-    "@hookflow/config": "workspace:*",
-    "@nestjs/config": "^12.1.2",
     "@nestjs/swagger": "^12.2.0",
-    "helmet": "^9.0.0"
+    "helmet": "^9.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",

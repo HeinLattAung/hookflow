@@ -1,0 +1,341 @@
+// Design and reasoning: docs/architecture/database.md
+//
+// Prisma cannot express check constraints, NULLS NOT DISTINCT, deferred foreign
+// keys or expression indexes. Those exist only in the migration SQL, so review
+// every generated migration to make sure it does not drop them.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+  previewFeatures     = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MemberRole {
+  owner
+  admin
+  developer
+  viewer
+
+  @@map("member_role")
+}
+
+enum DeliveryStatus {
+  pending
+  processing
+  succeeded
+  dead
+  canceled
+
+  @@map("delivery_status")
+}
+
+enum ReplayStatus {
+  pending
+  running
+  completed
+  failed
+
+  @@map("replay_status")
+}
+
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  /// Unique ignoring case, through an index on lower(email) in the migration.
+  email        String
+  passwordHash String   @map("password_hash")
+  name         String
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  refreshTokens  RefreshToken[]
+  memberships    OrganizationMember[]
+  apiKeys        ApiKey[]
+  replayRequests ReplayRequest[]
+  auditLogs      AuditLog[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// Reusing a spent token revokes the whole family.
+  familyId  String    @map("family_id") @db.Uuid
+  /// SHA-256
+  tokenHash Bytes     @unique @map("token_hash")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId], map: "refresh_tokens_user_idx")
+  @@index([familyId], map: "refresh_tokens_family_idx")
+  @@map("refresh_tokens")
+}
+
+model Organization {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  members   OrganizationMember[]
+  projects  Project[]
+  auditLogs AuditLog[]
+
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  organizationId String     @map("organization_id") @db.Uuid
+  userId         String     @map("user_id") @db.Uuid
+  role           MemberRole
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([organizationId, userId])
+  @@index([userId], map: "organization_members_user_idx")
+  @@map("organization_members")
+}
+
+model Project {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String
+  slug           String
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  apiKeys        ApiKey[]
+  endpoints      Endpoint[]
+  events         Event[]
+  replayRequests ReplayRequest[]
+  auditLogs      AuditLog[]
+
+  @@unique([organizationId, slug])
+  /// Target of the audit_logs foreign key.
+  @@unique([organizationId, id])
+  @@map("projects")
+}
+
+// Project-scoped models. Every primary key starts with projectId, so findUnique
+// cannot look a row up without naming its project.
+
+model ApiKey {
+  projectId  String    @map("project_id") @db.Uuid
+  id         String    @default(uuid(7)) @db.Uuid
+  name       String
+  /// First characters, shown in the dashboard.
+  prefix     String
+  /// SHA-256
+  keyHash    Bytes     @unique @map("key_hash")
+  createdBy  String    @map("created_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(6)
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator        User            @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  replayRequests ReplayRequest[]
+  auditLogs      AuditLog[]
+
+  @@id([projectId, id])
+  @@map("api_keys")
+}
+
+model Endpoint {
+  projectId        String    @map("project_id") @db.Uuid
+  id               String    @default(uuid(7)) @db.Uuid
+  url              String
+  description      String    @default("")
+  enabled          Boolean   @default(true)
+  /// ["*"] means every event type.
+  subscribedEvents String[]  @map("subscribed_events")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  project    Project          @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  secrets    EndpointSecret[]
+  deliveries EventDelivery[]
+
+  @@id([projectId, id])
+  @@map("endpoints")
+}
+
+model EndpointSecret {
+  projectId  String    @map("project_id") @db.Uuid
+  id         String    @default(uuid(7)) @db.Uuid
+  endpointId String    @map("endpoint_id") @db.Uuid
+  /// AES-256-GCM, with the endpoint id as associated data.
+  ciphertext Bytes
+  nonce      Bytes
+  authTag    Bytes     @map("auth_tag")
+  /// Which ENCRYPTION_KEY encrypted it.
+  keyVersion Int       @map("key_version") @db.SmallInt
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Null for the current secret, set when it is rotated out.
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+
+  endpoint Endpoint @relation(fields: [projectId, endpointId], references: [projectId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([projectId, id])
+  @@unique([projectId, endpointId], map: "endpoint_secrets_one_current", where: raw("expires_at IS NULL"))
+  @@index([projectId, endpointId], map: "endpoint_secrets_endpoint_idx")
+  @@map("endpoint_secrets")
+}
+
+model Event {
+  projectId String   @map("project_id") @db.Uuid
+  id        String   @default(uuid(7)) @db.Uuid
+  eventType String   @map("event_type")
+  /// Do not read or write this through the Prisma client: it parses the JSON,
+  /// which corrupts large numbers. Use raw SQL with payload::text.
+  payload   Json     @db.Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  deliveries      EventDelivery[]
+  idempotencyKeys IdempotencyKey[]
+
+  @@id([projectId, id])
+  @@index([projectId, eventType, id(sort: Desc)], map: "events_type_idx")
+  @@map("events")
+}
+
+model IdempotencyKey {
+  projectId   String   @map("project_id") @db.Uuid
+  key         String
+  /// SHA-256
+  requestHash Bytes    @map("request_hash")
+  eventId     String   @map("event_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+
+  event Event @relation(fields: [projectId, eventId], references: [projectId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([projectId, key])
+  @@index([projectId, eventId], map: "idempotency_keys_event_idx")
+  @@index([expiresAt], map: "idempotency_keys_expiry_idx")
+  @@map("idempotency_keys")
+}
+
+model ReplayRequest {
+  projectId         String       @map("project_id") @db.Uuid
+  id                String       @default(uuid(7)) @db.Uuid
+  requestedByUser   String?      @map("requested_by_user") @db.Uuid
+  requestedByApiKey String?      @map("requested_by_api_key") @db.Uuid
+  filter            Json
+  status            ReplayStatus @default(pending)
+  /// Progress marker, so a crashed bulk replay can resume.
+  lastDeliveryId    String?      @map("last_delivery_id") @db.Uuid
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  finishedAt        DateTime?    @map("finished_at") @db.Timestamptz(6)
+
+  project    Project         @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  user       User?           @relation(fields: [requestedByUser], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  apiKey     ApiKey?         @relation(fields: [projectId, requestedByApiKey], references: [projectId, id], onDelete: Restrict, onUpdate: NoAction)
+  deliveries EventDelivery[]
+
+  @@id([projectId, id])
+  @@map("replay_requests")
+}
+
+model EventDelivery {
+  projectId       String         @map("project_id") @db.Uuid
+  id              String         @default(uuid(7)) @db.Uuid
+  eventId         String         @map("event_id") @db.Uuid
+  endpointId      String         @map("endpoint_id") @db.Uuid
+  /// Null for the original delivery.
+  replayRequestId String?        @map("replay_request_id") @db.Uuid
+  status          DeliveryStatus @default(pending)
+  attemptCount    Int            @default(0) @map("attempt_count") @db.SmallInt
+  nextAttemptAt   DateTime?      @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  /// Lease of the worker that is sending it.
+  lockedUntil     DateTime?      @map("locked_until") @db.Timestamptz(6)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  finishedAt      DateTime?      @map("finished_at") @db.Timestamptz(6)
+
+  event         Event             @relation(fields: [projectId, eventId], references: [projectId, id], onDelete: Cascade, onUpdate: NoAction)
+  endpoint      Endpoint          @relation(fields: [projectId, endpointId], references: [projectId, id], onDelete: Restrict, onUpdate: NoAction)
+  replayRequest ReplayRequest?    @relation(fields: [projectId, replayRequestId], references: [projectId, id], onDelete: Restrict, onUpdate: NoAction)
+  attempts      DeliveryAttempt[]
+  outboxEvents  OutboxEvent[]
+
+  @@id([projectId, id])
+  /// NULLS NOT DISTINCT in the migration: one original delivery, one per replay request.
+  @@unique([projectId, eventId, endpointId, replayRequestId], map: "event_deliveries_once")
+  @@index([projectId, endpointId, id(sort: Desc)], map: "event_deliveries_endpoint_idx")
+  @@index([projectId, id(sort: Desc)], map: "event_deliveries_dead_idx", where: raw("status = 'dead'"))
+  @@index([projectId, replayRequestId], map: "event_deliveries_replay_idx", where: raw("replay_request_id IS NOT NULL"))
+  @@index([nextAttemptAt], map: "event_deliveries_due_idx", where: raw("status = 'pending'"))
+  @@index([lockedUntil], map: "event_deliveries_lease_idx", where: raw("status = 'processing'"))
+  @@map("event_deliveries")
+}
+
+model DeliveryAttempt {
+  projectId      String   @map("project_id") @db.Uuid
+  deliveryId     String   @map("delivery_id") @db.Uuid
+  attemptNumber  Int      @map("attempt_number") @db.SmallInt
+  startedAt      DateTime @map("started_at") @db.Timestamptz(6)
+  durationMs     Int?     @map("duration_ms")
+  responseStatus Int?     @map("response_status") @db.SmallInt
+  /// Truncated, with NUL bytes removed.
+  responseBody   String?  @map("response_body")
+  /// timeout, dns, connection, blocked_ip or worker_lost
+  errorCode      String?  @map("error_code")
+
+  delivery EventDelivery @relation(fields: [projectId, deliveryId], references: [projectId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([projectId, deliveryId, attemptNumber])
+  @@map("delivery_attempts")
+}
+
+model OutboxEvent {
+  id          BigInt    @id @default(autoincrement())
+  projectId   String    @map("project_id") @db.Uuid
+  deliveryId  String    @map("delivery_id") @db.Uuid
+  /// Later than now for a retry.
+  availableAt DateTime  @default(now()) @map("available_at") @db.Timestamptz(6)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+
+  delivery EventDelivery @relation(fields: [projectId, deliveryId], references: [projectId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([availableAt, id], map: "outbox_events_unpublished_idx", where: raw("published_at IS NULL"))
+  @@index([projectId, deliveryId], map: "outbox_events_delivery_idx")
+  @@map("outbox_events")
+}
+
+model AuditLog {
+  organizationId String   @map("organization_id") @db.Uuid
+  id             String   @default(uuid(7)) @db.Uuid
+  projectId      String?  @map("project_id") @db.Uuid
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  actorApiKeyId  String?  @map("actor_api_key_id") @db.Uuid
+  /// For example endpoint.secret_rotated
+  action         String
+  targetType     String   @map("target_type")
+  targetId       String?  @map("target_id") @db.Uuid
+  metadata       Json     @default("{}")
+  ip             String?  @db.Inet
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  project      Project?     @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  user         User?        @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  apiKey       ApiKey?      @relation(fields: [projectId, actorApiKeyId], references: [projectId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([organizationId, id])
+  @@map("audit_logs")
+}

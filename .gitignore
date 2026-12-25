@@ -31,3 +31,4 @@ logs/
 # Testing
 playwright-report/
 test-results/
+packages/database/src/generated/

@@ -5,3 +5,4 @@ coverage
 .turbo
 next-env.d.ts
 apps/dashboard/AGENTS.md
+packages/database/src/generated

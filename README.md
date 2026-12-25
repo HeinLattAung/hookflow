@@ -2,7 +2,7 @@
 
 A webhook delivery platform, similar in concept to Svix. Applications send events to one API; HookFlow signs them, delivers them to every subscribed endpoint, and retries or replays the ones that fail.
 
-**Status: foundation only.** The apps start, validate their configuration and connect to local infrastructure. Event ingestion and delivery are not built yet; see the [roadmap](docs/roadmap.md).
+**Status: foundation only.** The apps start, validate their configuration and connect to local infrastructure, and the database schema is in place. Event ingestion and delivery are not built yet; see the [roadmap](docs/roadmap.md).
 
 ## Run it
 
@@ -12,29 +12,33 @@ You need Node.js 24 or newer, pnpm 10 and Docker.
 pnpm install
 pnpm run setup   # creates .env with random secrets
 pnpm infra:up    # PostgreSQL and Redis
+pnpm build       # also generates the Prisma client
+pnpm db:migrate  # creates the tables
 pnpm dev         # dashboard, API and worker
 ```
 
-| Service       | Address                      |
-| ------------- | ---------------------------- |
-| Dashboard     | http://localhost:3000        |
-| API health    | http://localhost:4000/health |
-| API reference | http://localhost:4000/docs   |
+| Service       | Address                            |
+| ------------- | ---------------------------------- |
+| Dashboard     | http://localhost:3000              |
+| API health    | http://localhost:4000/health       |
+| API readiness | http://localhost:4000/health/ready |
+| API reference | http://localhost:4000/docs         |
 
-`pnpm check` runs formatting, lint, type checks, tests and builds. `pnpm infra:down` stops the containers and keeps their data.
+`pnpm check` runs formatting, lint, type checks, tests and builds. It needs PostgreSQL running, and tests in a temporary database. `pnpm infra:down` stops the containers and keeps their data.
 
 If port 5432 or 6379 is taken, change `POSTGRES_PORT` or `REDIS_PORT` in `.env`, and the matching URL.
 
 ## Layout
 
-| Path              | Contents                                      |
-| ----------------- | --------------------------------------------- |
-| `apps/api`        | NestJS HTTP API                               |
-| `apps/worker`     | NestJS background process, no HTTP server     |
-| `apps/dashboard`  | Next.js dashboard                             |
-| `packages/config` | Environment validation for the API and worker |
-| `packages/types`  | Public event types                            |
-| `packages/shared` | Constants shared between apps                 |
-| `packages/sdk`    | Node.js SDK (types only so far)               |
+| Path                | Contents                                      |
+| ------------------- | --------------------------------------------- |
+| `apps/api`          | NestJS HTTP API                               |
+| `apps/worker`       | NestJS background process, no HTTP server     |
+| `apps/dashboard`    | Next.js dashboard                             |
+| `packages/database` | Prisma schema, migrations and client          |
+| `packages/config`   | Environment validation for the API and worker |
+| `packages/types`    | Public event types                            |
+| `packages/shared`   | Constants shared between apps                 |
+| `packages/sdk`      | Node.js SDK (types only so far)               |
 
-Design: [architecture](docs/architecture/overview.md) and [decisions](docs/decisions).
+Design: [architecture](docs/architecture/overview.md), [database](docs/architecture/database.md) and [decisions](docs/decisions).
