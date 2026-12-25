@@ -1,0 +1,20 @@
+# HookFlow
+
+Webhook delivery platform, built as a portfolio project for full stack and backend jobs. Read `docs/architecture/overview.md` and `docs/roadmap.md` before changing code.
+
+## Rules
+
+- $0 budget. Never add a paid or hosted dependency without explicit approval. Everything runs locally.
+- Build one roadmap step at a time, and wait for approval before the next. Explain the important trade-offs.
+- Test every business rule and failure path. Never describe a feature or test as done unless it exists and passes.
+- Never store secrets in plain text: hash API keys, encrypt signing secrets.
+- Never trust a user-provided webhook URL.
+- Never claim exactly-once delivery.
+- Keep `docs/` in step with the code. Record significant decisions in `docs/decisions`.
+
+## Working here
+
+- `pnpm check` must pass before a commit.
+- Nest 12 is ESM only: relative imports end in `.js`, tests use Vitest (`vi.fn()`). Its docs are indexed at https://docs.nestjs.com/llms.txt.
+- For Next.js, follow `apps/dashboard/AGENTS.md`.
+- Validate new environment variables in `packages/config` and add them to `.env.example`.

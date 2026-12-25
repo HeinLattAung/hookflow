@@ -1,0 +1,43 @@
+name: hookflow
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: hookflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?run pnpm run setup}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run pnpm run setup}
+      POSTGRES_DB: ${POSTGRES_DB:?run pnpm run setup}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: hookflow-redis
+    restart: unless-stopped
+    # noeviction: a full Redis must reject writes, not silently drop queued jobs.
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Above maxmemory, leaving headroom for AOF rewrites.
+    mem_limit: 512m
+
+volumes:
+  postgres_data:
+  redis_data:
