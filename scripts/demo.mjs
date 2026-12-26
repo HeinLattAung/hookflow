@@ -1,10 +1,11 @@
 // Sends one real webhook to a receiver on this computer. The receiver fails the
 // first time, so you also see the retry. It checks the signature like a real one.
 // Needs the API and the worker: pnpm dev. Each run leaves a demo account behind.
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { HookFlow, verifyWebhook } from '../packages/sdk/dist/index.js';
 
 const API = process.env.HOOKFLOW_API ?? 'http://localhost:4000';
 
@@ -24,19 +25,13 @@ async function call(method, path, token, body) {
   return JSON.parse(text);
 }
 
-/** What every receiver should do, on the raw body, before trusting a webhook. */
-function isAuthentic(secret, headers, body) {
-  const timestamp = headers['x-hookflow-timestamp'];
-  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
-  const expected = createHmac('sha256', secret)
-    .update(`${timestamp}.${body}`)
-    .digest();
-  return headers['x-hookflow-signature'].split(',').some((signature) => {
-    const actual = Buffer.from(signature.replace('v1=', ''), 'hex');
-    return (
-      actual.length === expected.length && timingSafeEqual(actual, expected)
-    );
-  });
+function isAuthentic(headers, body) {
+  try {
+    verifyWebhook({ headers, body, secret });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 let secret;
@@ -46,8 +41,8 @@ const webhook = new Promise((resolve) => (webhookArrived = resolve));
 const receiver = createServer(async (request, response) => {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
-  const body = Buffer.concat(chunks).toString();
-  const authentic = isAuthentic(secret, request.headers, body);
+  const body = Buffer.concat(chunks);
+  const authentic = isAuthentic(request.headers, body);
   if (++requests === 1) {
     console.log(
       '3. First attempt: the receiver answers 503. Retry in 5 to 8 s...',
@@ -90,7 +85,8 @@ try {
   console.log(`1. Endpoint registered: ${url}`);
 
   const started = performance.now();
-  const { eventId } = await call('POST', '/v1/events', key, {
+  const hookflow = new HookFlow({ apiKey: key, baseUrl: API });
+  const { eventId } = await hookflow.sendEvent({
     eventType: 'order.created',
     data: { orderId: 'ord_123', total: 49.9 },
   });

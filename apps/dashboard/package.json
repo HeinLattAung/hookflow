@@ -8,9 +8,11 @@
     "start": "next start --hostname localhost --port 3000",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "clean": "rm -rf .next"
+    "clean": "rm -rf .next",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.10",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -23,6 +25,8 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^6.0.2"
+    "typescript": "^6.0.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }

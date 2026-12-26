@@ -1,26 +1,82 @@
 @import 'tailwindcss';
 
+/* Airmail: blue is delivered, red is not. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light dark;
+  --page: light-dark(#eff3f9, #0f1629);
+  --surface: light-dark(#ffffff, #17203a);
+  --ink: light-dark(#16213a, #e9eef8);
+  --muted: light-dark(#55617a, #a3afc8);
+  --line: light-dark(#d9e0ec, #2b3757);
+  --blue: light-dark(#2a5fd0, #5b8def);
+  --blue-ink: light-dark(#2150b5, #92b4f7);
+  --blue-soft: light-dark(#e4ecfb, #1f3160);
+  --red: light-dark(#cf3540, #e0525b);
+  --red-ink: light-dark(#b3242f, #f2949a);
+  --red-soft: light-dark(#fbe6e7, #46222f);
+  --amber: light-dark(#d99a00, #c98f0a);
+  --amber-ink: light-dark(#805a00, #ebbf57);
+  --amber-soft: light-dark(#fcf0d2, #3d331d);
+  --grey: light-dark(#8a94a6, #76819a);
+  --button: light-dark(#2a5fd0, #3568d4);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-*: initial;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-blue: var(--blue);
+  --color-blue-ink: var(--blue-ink);
+  --color-blue-soft: var(--blue-soft);
+  --color-red: var(--red);
+  --color-red-ink: var(--red-ink);
+  --color-red-soft: var(--red-soft);
+  --color-amber: var(--amber);
+  --color-amber-ink: var(--amber-ink);
+  --color-amber-soft: var(--amber-soft);
+  --color-grey: var(--grey);
+  --color-button: var(--button);
+  --color-white: #ffffff;
+  --font-sans: var(--font-schibsted);
+  --font-mono: var(--font-spline);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans), sans-serif;
+    font-size: 0.9375rem;
+  }
+  :focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  th {
+    text-align: start;
+    font-weight: 500;
+  }
+  dialog {
+    margin: auto;
+    color: inherit;
+  }
+  dialog::backdrop {
+    background: rgb(10 18 38 / 0.5);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), sans-serif;
+@utility airmail {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--blue) 0 10px,
+    var(--surface) 10px 20px,
+    var(--red) 20px 30px,
+    var(--surface) 30px 40px
+  );
 }

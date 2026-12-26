@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { duration, percent, relativeTime, safePath, slugFor } from './format';
+
+describe('format', () => {
+  it('never calls a failure 100%', () => {
+    expect(percent(0.99999)).toBe('99.9%');
+    expect(percent(1)).toBe('100%');
+    expect(percent(0)).toBe('0.0%');
+    expect(percent(null)).toBe('–');
+  });
+
+  it('writes durations and times for people', () => {
+    expect([85, 6300, 60_000, 125_000].map(duration)).toEqual([
+      '85 ms',
+      '6.3 s',
+      '1 min',
+      '2 min 5 s',
+    ]);
+    const at = (seconds: number) =>
+      relativeTime(new Date(seconds * 1000).toISOString(), 0);
+    expect([-7300, -90, -5, 0, 5].map(at)).toEqual([
+      '2 hours ago',
+      '1 minute ago',
+      '5 seconds ago',
+      'now',
+      'in 5 seconds',
+    ]);
+  });
+
+  it('makes a valid slug from any name', () => {
+    const valid = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+    for (const name of ['My Shop!', 'ဆိုင်', '--', `${'a'.repeat(39)} b`]) {
+      expect(slugFor(name)).toMatch(valid);
+      expect(slugFor(name).length).toBeLessThanOrEqual(50);
+    }
+    expect(slugFor('My Shop!')).toMatch(/^my-shop-/);
+    expect(slugFor('a')).not.toBe(slugFor('a'));
+  });
+
+  it('only returns to pages of this site after signing in', () => {
+    expect(safePath('/projects/1?range=7d')).toBe('/projects/1?range=7d');
+    for (const path of [
+      null,
+      'https://evil.test',
+      '//evil.test',
+      '/\\evil.test',
+      '/\t/evil.test',
+      '/.//evil.test',
+      'javascript:alert(1)',
+      'http://[',
+    ]) {
+      expect(safePath(path)).toBe('/projects');
+    }
+  });
+});

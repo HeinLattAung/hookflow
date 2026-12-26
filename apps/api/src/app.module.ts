@@ -2,6 +2,8 @@ import { resolve } from 'node:path';
 import { parseApiEnv } from '@hookflow/config';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AnalyticsController } from './analytics/analytics.controller.js';
+import { AnalyticsService } from './analytics/analytics.service.js';
 import { ApiKeysController } from './api-keys/api-keys.controller.js';
 import { ApiKeysService } from './api-keys/api-keys.service.js';
 import { AuditController } from './audit/audit.controller.js';
@@ -41,6 +43,7 @@ import { ReplaysService } from './replays/replays.service.js';
     EventsController,
     DeliveriesController,
     ReplaysController,
+    AnalyticsController,
     AuditController,
   ],
   providers: [
@@ -52,6 +55,7 @@ import { ReplaysService } from './replays/replays.service.js';
     EventsService,
     DeliveriesService,
     ReplaysService,
+    AnalyticsService,
   ],
 })
 export class AppModule {}

@@ -1,6 +1,6 @@
 # Architecture
 
-This is the target design. The process layout, infrastructure, [database schema](database.md), [authentication](authentication.md), [event ingestion](ingestion.md) and [delivery](delivery.md) with [retries, replay and crash recovery](reliability.md) exist today, with these [security](security.md) measures. The dashboard and SDK do not exist yet.
+This is the target design. The process layout, infrastructure, [database schema](database.md), [authentication](authentication.md), [event ingestion](ingestion.md) and [delivery](delivery.md) with [retries, replay and crash recovery](reliability.md) exist today, with these [security](security.md) measures. People use the [dashboard](dashboard.md), and applications the [Node.js SDK](../../packages/sdk/README.md).
 
 ```mermaid
 flowchart TD

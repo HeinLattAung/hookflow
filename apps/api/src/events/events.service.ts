@@ -79,11 +79,12 @@ export class EventsService {
     });
   }
 
+  /** With the status of each delivery, for an overview. */
   async list(projectId: string, { eventType, ...page }: ListEventsInput) {
     const { where, ...rest } = pageQuery(page);
     const rows = await this.prisma.event.findMany({
       where: { ...where, projectId, eventType },
-      select: publicFields,
+      select: { ...publicFields, deliveries: { select: { status: true } } },
       ...rest,
     });
     return toPage(rows, page.limit);

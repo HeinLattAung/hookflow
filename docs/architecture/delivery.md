@@ -77,7 +77,7 @@ The status line decides the result. If the body then stalls, a 2xx still counts:
 
 **`node:http`, not `fetch`.** The worker must [check the IP address](security.md#webhooks-to-private-networks-ssrf) of each new connection, which `fetch` allows only with an extra package. Connections are not reused for the same reason, at the cost of a new TLS handshake per webhook.
 
-**Own header names.** The [Standard Webhooks](https://www.standardwebhooks.com) convention would let receivers use existing libraries. HookFlow keeps the headers from its original plan; step 8 adds an SDK that verifies them.
+**Own header names.** The [Standard Webhooks](https://www.standardwebhooks.com) convention would let receivers use existing libraries. HookFlow keeps the headers from its original plan; the [Node.js SDK](../../packages/sdk/README.md) verifies them.
 
 ## Known gaps
 

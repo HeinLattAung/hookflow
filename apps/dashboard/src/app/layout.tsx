@@ -1,29 +1,28 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Schibsted_Grotesk, Spline_Sans_Mono } from 'next/font/google';
+import { Providers } from '@/components/providers';
 import './globals.css';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
+const sans = Schibsted_Grotesk({
+  variable: '--font-schibsted',
   subsets: ['latin'],
 });
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
+const mono = Spline_Sans_Mono({
+  variable: '--font-spline',
   subsets: ['latin'],
 });
 
 export const metadata: Metadata = {
-  title: 'HookFlow',
+  title: { default: 'HookFlow', template: '%s | HookFlow' },
   description: 'Reliable webhook delivery infrastructure for developers',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={`${sans.variable} ${mono.variable} antialiased`}>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }
