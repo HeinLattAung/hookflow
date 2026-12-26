@@ -25,7 +25,8 @@ export function retryDelayMs(
 
 /** Other statuses mean that sending the same request again will not help. */
 function isTemporary(result: AttemptResult): boolean {
-  if ('errorCode' in result) return true;
+  // An address that is private now needs someone to fix the endpoint.
+  if ('errorCode' in result) return result.errorCode !== 'blocked_ip';
   const { responseStatus: status } = result;
   return status === 408 || status === 429 || status >= 500;
 }

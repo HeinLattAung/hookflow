@@ -15,6 +15,9 @@ export default defineConfig({
       REDIS_URL: 'redis://localhost:6379',
       JWT_ACCESS_SECRET: 'test-access-secret'.repeat(2),
       ENCRYPTION_KEY: Buffer.alloc(32).toString('base64'),
+      ENCRYPTION_KEY_VERSION: '1',
+      ALLOW_PRIVATE_ENDPOINTS: 'false',
+      TRUST_PROXY_HOPS: '0',
     },
   },
 });

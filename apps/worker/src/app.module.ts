@@ -7,6 +7,7 @@ import { DeliveryService } from './delivery/delivery.service.js';
 import { DeliveryWorker } from './delivery/delivery-worker.js';
 import { DeliveryQueue } from './outbox/delivery-queue.js';
 import { OutboxPublisher } from './outbox/outbox-publisher.js';
+import { KeyRotationService } from './recovery/key-rotation.service.js';
 import { RecoveryService } from './recovery/recovery.service.js';
 import { ReplayService } from './replay/replay.service.js';
 
@@ -26,6 +27,7 @@ import { ReplayService } from './replay/replay.service.js';
     DeliveryWorker,
     RecoveryService,
     ReplayService,
+    KeyRotationService,
   ],
 })
 export class AppModule {}

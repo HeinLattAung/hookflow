@@ -22,6 +22,7 @@ A delivery gets five attempts. The waits between them are 5 seconds, 30 seconds,
 | Timeout, DNS error, connection error, lost worker        | Yes     |
 | 408, 429, 5xx                                            | Yes     |
 | Any other status: the same request would only fail again | No      |
+| Private address                                          | No      |
 
 If the receiver sends `Retry-After`, HookFlow waits that long, up to one hour, but never less than its own schedule.
 

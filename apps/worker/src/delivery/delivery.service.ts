@@ -2,7 +2,7 @@ import type { WorkerEnv } from '@hookflow/config';
 import type { Prisma } from '@hookflow/database';
 import {
   type DeliveryJob,
-  openSecret,
+  SecretKeyring,
   signWebhook,
   WEBHOOK_HEADERS,
 } from '@hookflow/shared';
@@ -33,16 +33,15 @@ type Claim = ClaimedRow & { secrets: string[] };
 @Injectable()
 export class DeliveryService {
   private readonly logger = new Logger(DeliveryService.name);
-  private readonly encryptionKey: Buffer;
+  private readonly keyring: SecretKeyring;
+  private readonly allowPrivate: boolean;
 
   constructor(
     private readonly prisma: PrismaService,
     config: ConfigService<WorkerEnv, true>,
   ) {
-    this.encryptionKey = Buffer.from(
-      config.get('ENCRYPTION_KEY', { infer: true }),
-      'base64',
-    );
+    this.keyring = SecretKeyring.fromConfig(config);
+    this.allowPrivate = config.get('ALLOW_PRIVATE_ENDPOINTS', { infer: true });
   }
 
   /**
@@ -70,7 +69,7 @@ export class DeliveryService {
         ),
       },
       body,
-      timeoutMs,
+      { timeoutMs, allowPrivate: this.allowPrivate },
     );
     const saved = await this.prisma.$transaction((tx) =>
       this.record(tx, job, claim.attemptNumber, result),
@@ -121,7 +120,7 @@ export class DeliveryService {
         orderBy: { id: 'desc' },
       });
       const secrets = sealed.map((secret) =>
-        openSecret(secret, this.encryptionKey, row.endpointId),
+        this.keyring.open(secret, row.endpointId),
       );
       if (secrets.length === 0) throw new Error('No signing secret');
       return { ...row, secrets };

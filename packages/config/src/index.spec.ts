@@ -22,6 +22,31 @@ describe('environment validation', () => {
     );
   });
 
+  it('never allows private endpoints in production', () => {
+    const env = { ...valid, ALLOW_PRIVATE_ENDPOINTS: 'true' };
+    expect(parseWorkerEnv(env).ALLOW_PRIVATE_ENDPOINTS).toBe(true);
+    expect(parseWorkerEnv(valid).ALLOW_PRIVATE_ENDPOINTS).toBe(false);
+    for (const parseEnv of [parseApiEnv, parseWorkerEnv]) {
+      expect(() => parseEnv({ ...env, NODE_ENV: 'production' })).toThrow(
+        /ALLOW_PRIVATE_ENDPOINTS/,
+      );
+    }
+  });
+
+  it('refuses a half-finished encryption key change', () => {
+    const PREVIOUS_ENCRYPTION_KEY = Buffer.alloc(32, 2).toString('base64');
+    const env = { ...valid, PREVIOUS_ENCRYPTION_KEY };
+    expect(() => parseWorkerEnv(env)).toThrow(/ENCRYPTION_KEY_VERSION/);
+    const next = { ...env, ENCRYPTION_KEY_VERSION: '2' };
+    expect(parseWorkerEnv(next).ENCRYPTION_KEY_VERSION).toBe(2);
+    expect(() =>
+      parseWorkerEnv({
+        ...next,
+        PREVIOUS_ENCRYPTION_KEY: valid.ENCRYPTION_KEY,
+      }),
+    ).toThrow(/PREVIOUS_ENCRYPTION_KEY/);
+  });
+
   it('reports a bad secret by name without leaking its value', () => {
     const run = () => parseApiEnv({ ...valid, JWT_ACCESS_SECRET: 'hunter2' });
     expect(run).toThrow(/JWT_ACCESS_SECRET/);

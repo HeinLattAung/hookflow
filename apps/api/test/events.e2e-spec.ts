@@ -1,5 +1,5 @@
 import type { ApiEnv } from '@hookflow/config';
-import { openSecret } from '@hookflow/shared';
+import { SecretKeyring } from '@hookflow/shared';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
@@ -92,19 +92,20 @@ describe('endpoints and events (e2e)', () => {
       const row = await prisma.endpointSecret.findFirstOrThrow({
         where: { projectId, endpointId: id },
       });
-      const config = app.get<ConfigService<ApiEnv, true>>(ConfigService);
-      const key = Buffer.from(
-        config.get('ENCRYPTION_KEY', { infer: true }),
-        'base64',
+      const keyring = SecretKeyring.fromConfig(
+        app.get<ConfigService<ApiEnv, true>>(ConfigService),
       );
       expect(Buffer.from(row.ciphertext).toString()).not.toContain(secret);
-      expect(openSecret(row, key, id)).toBe(secret);
+      expect(keyring.open(row, id)).toBe(secret);
     });
 
     it.each([
       { url: 'ftp://example.com' },
       { url: 'https://user:pass@example.com' },
       { url: 'not a url' },
+      { url: 'http://localhost:4000' },
+      { url: 'http://169.254.169.254/latest/meta-data' },
+      { url: 'https://[::ffff:10.0.0.1]/' },
       { subscribedEvents: [] },
       { subscribedEvents: ['bad type'] },
       { subscribedEvents: ['order.created', 'order.created'] },
@@ -116,6 +117,90 @@ describe('endpoints and events (e2e)', () => {
           ...input,
         })
         .expect(400);
+    });
+
+    it('cannot be changed to a private address', async () => {
+      const { id } = await createEndpoint();
+      const path = `${endpointsPath()}/${id}`;
+      await owner.call('patch', path, { url: 'http://10.0.0.1' }).expect(400);
+      await owner
+        .call('patch', path, { url: 'https://example.org' })
+        .expect(200);
+    });
+
+    describe('secret rotation', () => {
+      const rotate = (id: string, body: object = {}) =>
+        owner.call('post', `${endpointsPath()}/${id}/rotate-secret`, body);
+      const secretsOf = (endpointId: string) =>
+        prisma.endpointSecret.findMany({
+          where: { projectId, endpointId },
+          orderBy: { id: 'asc' },
+        });
+      const hoursLeft = (date: Date | null) =>
+        date && Math.abs(Math.round((date.getTime() - Date.now()) / 3_600_000));
+
+      it('returns a new secret and keeps the old one for a day', async () => {
+        const { id, secret } = await createEndpoint();
+        const { body } = await rotate(id).expect(200);
+        const rotated = body as { secret: string };
+        expect(rotated.secret).toMatch(/^whsec_[\w-]{43}$/);
+        expect(rotated.secret).not.toBe(secret);
+        const rows = await secretsOf(id);
+        expect(rows.map(({ expiresAt }) => hoursLeft(expiresAt))).toEqual([
+          24,
+          null,
+        ]);
+        const audit = await prisma.auditLog.findFirstOrThrow({
+          where: { projectId, action: 'endpoint.secret_rotated' },
+        });
+        expect(JSON.stringify(audit)).not.toContain('whsec_');
+      });
+
+      it('ends every old secret at once with overlapHours 0', async () => {
+        const { id } = await createEndpoint();
+        await rotate(id, { overlapHours: 100 }).expect(200);
+        await rotate(id, { overlapHours: 0 }).expect(200);
+        const rows = await secretsOf(id);
+        expect(rows.map(({ expiresAt }) => hoursLeft(expiresAt))).toEqual([
+          0,
+          0,
+          null,
+        ]);
+      });
+
+      it('never extends a secret that was about to end', async () => {
+        const { id } = await createEndpoint();
+        await rotate(id, { overlapHours: 1 }).expect(200);
+        await rotate(id, { overlapHours: 100 }).expect(200);
+        const rows = await secretsOf(id);
+        expect(rows.map(({ expiresAt }) => hoursLeft(expiresAt))).toEqual([
+          1,
+          100,
+          null,
+        ]);
+      });
+
+      it('allows five valid secrets at most, also when rotations race', async () => {
+        const { id } = await createEndpoint();
+        const responses = await Promise.all(
+          Array.from({ length: 8 }, () => rotate(id)),
+        );
+        const count = (code: number) =>
+          responses.filter(({ status }) => status === code).length;
+        expect([count(200), count(409)]).toEqual([4, 4]);
+        expect(await secretsOf(id)).toHaveLength(5);
+        await rotate(id, { overlapHours: 0 }).expect(200);
+      });
+
+      it('needs the developer role and an existing endpoint', async () => {
+        const { id } = await createEndpoint();
+        const viewer = await owner.addMember(organizationId, 'viewer');
+        const path = `${endpointsPath()}/${id}`;
+        await viewer.call('post', `${path}/rotate-secret`, {}).expect(403);
+        await rotate(id, { overlapHours: 169 }).expect(400);
+        await owner.call('delete', path).expect(204);
+        await rotate(id).expect(404);
+      });
     });
 
     it('needs the developer role to change, and viewer to read', async () => {

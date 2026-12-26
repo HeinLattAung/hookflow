@@ -6,14 +6,20 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
+import { RateLimiter } from '../src/rate-limit/rate-limiter.js';
 import { APP_OPTIONS, setupApp } from '../src/setup-app.js';
 
 export const PASSWORD = 'correct horse battery staple';
 
-export async function createApp(): Promise<INestApplication<App>> {
-  const module = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
+/** Without rate limits by default: all tests come from the same address. */
+export async function createApp({ rateLimits = false } = {}): Promise<
+  INestApplication<App>
+> {
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  if (!rateLimits) {
+    builder.overrideProvider(RateLimiter).useValue({ take: () => undefined });
+  }
+  const module = await builder.compile();
   const app = module.createNestApplication<NestExpressApplication>(APP_OPTIONS);
   setupApp(app);
   await app.init();

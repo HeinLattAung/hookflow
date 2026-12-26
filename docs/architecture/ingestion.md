@@ -53,10 +53,8 @@ Polling adds up to half a second before the first attempt. PostgreSQL's `LISTEN/
 
 ## Signing secrets
 
-Creating an endpoint returns its signing secret once. It is stored encrypted with AES-256-GCM, tied to the endpoint's ID so it cannot be moved to another endpoint.
+Creating an endpoint returns its signing secret once. It is stored encrypted with AES-256-GCM, tied to the endpoint's ID so it cannot be moved to another endpoint. It can be [rotated](security.md#signing-secrets).
 
 ## Known gaps
 
-- **Endpoint URLs may point to private networks.** Step 7 blocks this. It must be done before the worker runs anywhere public.
-- **A lost signing secret cannot be replaced** without creating a new endpoint, until step 7 adds rotation.
 - **Published outbox rows and expired idempotency keys are not deleted yet.**

@@ -10,3 +10,9 @@ ignoredBuiltDependencies:
   - '@scarf/scarf'
   - sharp
   - unrs-resolver
+
+# Security fixes for packages that only Prisma's command line uses. Remove them
+# once Prisma asks for these versions itself.
+overrides:
+  effect: ^3.22.1
+  mysql2: ^3.25.0

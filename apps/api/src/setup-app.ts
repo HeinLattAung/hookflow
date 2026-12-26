@@ -13,6 +13,8 @@ export const APP_OPTIONS = { rawBody: true };
 export function setupApp(app: NestExpressApplication): void {
   const config = app.get<ConfigService<ApiEnv, true>>(ConfigService);
 
+  // Decides which address request.ip is, for rate limits and the audit log.
+  app.set('trust proxy', config.get('TRUST_PROXY_HOPS', { infer: true }));
   app.use(helmet());
   // Also the limit for event data. A larger body gets a 413.
   app.useBodyParser('json', { limit: '256kb' });

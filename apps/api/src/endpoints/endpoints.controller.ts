@@ -20,6 +20,8 @@ import {
 import {
   type CreateEndpointInput,
   createEndpointSchema,
+  type RotateSecretInput,
+  rotateSecretSchema,
   type UpdateEndpointInput,
   updateEndpointSchema,
 } from './endpoints.schemas.js';
@@ -67,6 +69,26 @@ export class EndpointsController {
     @Body({ schema: updateEndpointSchema }) input: UpdateEndpointInput,
   ) {
     return this.endpoints.update(actor, organizationId, projectId, id, input);
+  }
+
+  /** Returns the new signing secret, once. The old one stays valid for a while. */
+  @RequireRole('developer')
+  @HttpCode(200)
+  @Post(':endpointId/rotate-secret')
+  rotateSecret(
+    @CurrentActor() actor: Actor,
+    @CurrentAccess() { organizationId }: OrganizationAccess,
+    @Param('projectId') projectId: string,
+    @Param('endpointId', ParseUUIDPipe) id: string,
+    @Body({ schema: rotateSecretSchema }) { overlapHours }: RotateSecretInput,
+  ) {
+    return this.endpoints.rotateSecret(
+      actor,
+      organizationId,
+      projectId,
+      id,
+      overlapHours,
+    );
   }
 
   @RequireRole('developer')

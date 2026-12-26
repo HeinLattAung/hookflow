@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import dns from 'node:dns';
 import { once } from 'node:events';
 import {
   createServer,
@@ -246,6 +247,74 @@ describe('delivery', () => {
     });
   });
 
+  describe('private addresses', () => {
+    const strict = new DeliveryService(
+      prisma,
+      new ConfigService<never, true>({
+        ...env,
+        ALLOW_PRIVATE_ENDPOINTS: false,
+      }),
+    );
+    const port = () => new URL(receiverUrl).port;
+    const expectBlocked = async (job: Delivery['job']) => {
+      expect(received).toHaveLength(0);
+      expect(await read(job)).toMatchObject({
+        status: 'dead', // not retried
+        attempts: [{ responseStatus: null, errorCode: 'blocked_ip' }],
+      });
+    };
+
+    it.each(['127.0.0.1', 'localhost', '[::ffff:127.0.0.1]', '2130706433'])(
+      'never connects to %s',
+      async (host) => {
+        const { job } = await createDelivery({
+          url: `http://${host}:${port()}`,
+        });
+        await strict.deliver(job);
+        await expectBlocked(job);
+      },
+    );
+
+    // A public name whose DNS answer the attacker controls.
+    const answerDns = (...answers: string[][]) =>
+      vi.spyOn(dns, 'lookup').mockImplementation(((
+        _: string,
+        __: object,
+        callback: (error: null, addresses: object[]) => void,
+      ) => {
+        const next = answers.length > 1 ? answers.shift() : answers[0];
+        callback(
+          null,
+          (next ?? []).map((address) => ({ address, family: 4 })),
+        );
+      }) as never);
+
+    it.each([[['127.0.0.1']], [['1.1.1.1', '127.0.0.1']]])(
+      'blocks a public name that resolves to %j',
+      async (answer) => {
+        answerDns(answer);
+        const url = `http://hooks.example.com:${port()}`;
+        const { job } = await createDelivery({ url });
+        await strict.deliver(job);
+        await expectBlocked(job);
+      },
+    );
+
+    it('asks DNS once, so the answer cannot change after the check', async () => {
+      // A public address where this port is closed, then our receiver.
+      const lookup = answerDns(['1.1.1.1'], ['127.0.0.1']);
+      const { job } = await createDelivery({
+        url: `http://hooks.example.com:${port()}`,
+      });
+      await strict.deliver(job, 300);
+      expect(lookup).toHaveBeenCalledOnce();
+      expect(received).toHaveLength(0);
+      // It did try the public address.
+      const { attempts } = await read(job);
+      expect(attempts[0]?.errorCode).toMatch(/timeout|connection/);
+    });
+  });
+
   it('keeps only the start of a large response, and no NUL characters', async () => {
     // é takes two bytes, so the limit cuts one in half.
     answer = (_, response) => response.end(`a\0${'é'.repeat(500_000)}`);
@@ -350,6 +419,8 @@ describe('delivery', () => {
     const redis = new Redis(redisUrl.href, { maxRetriesPerRequest: null });
     const queue = new Queue(DELIVERY_QUEUE, { connection: redis });
     await queue.obliterate({ force: true });
+    // Other tests leave rows behind, and the publisher takes the oldest first.
+    await prisma.outboxEvent.deleteMany();
     const deliveryQueue = new DeliveryQueue(config);
     const publisher = new OutboxPublisher(prisma, deliveryQueue);
     const worker = new DeliveryWorker(service, config);

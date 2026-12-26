@@ -10,7 +10,6 @@ export const eventTypeSchema = z
   .max(EVENT_TYPE_MAX_LENGTH)
   .regex(EVENT_TYPE_PATTERN, 'must look like order.created');
 
-// Step 7 adds the address checks against private networks (SSRF).
 const urlSchema = z
   .url({ protocol: /^https?$/ })
   .max(2048)
@@ -42,4 +41,10 @@ export const updateEndpointSchema = z
   .strictObject(fields)
   .partial()
   .refine((input) => Object.keys(input).length > 0, 'nothing to change');
+/** How long the old secret keeps working. 0 ends it now, for a leaked secret. */
+export const rotateSecretSchema = z.strictObject({
+  overlapHours: z.number().int().min(0).max(168).default(24),
+});
+export type RotateSecretInput = z.infer<typeof rotateSecretSchema>;
+
 export type UpdateEndpointInput = z.infer<typeof updateEndpointSchema>;

@@ -2,18 +2,26 @@ import { z } from 'zod';
 
 const secret = z.string().min(32, 'must be at least 32 characters');
 
+const encryptionKey = z
+  .base64()
+  .refine(
+    (value) => Buffer.from(value, 'base64').length === 32,
+    'must be 32 bytes, base64 encoded',
+  );
+
 const baseSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
-  ENCRYPTION_KEY: z
-    .base64()
-    .refine(
-      (value) => Buffer.from(value, 'base64').length === 32,
-      'must be 32 bytes, base64 encoded',
-    ),
+  ENCRYPTION_KEY: encryptionKey,
+  /** Raise it by one with every new key. Stored next to each secret. */
+  ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).max(32767).default(1),
+  /** Only while changing keys: the key of the version before. */
+  PREVIOUS_ENCRYPTION_KEY: encryptionKey.optional(),
+  /** Lets webhooks reach localhost and private networks. Development only. */
+  ALLOW_PRIVATE_ENDPOINTS: z.stringbool().default(false),
 });
 
 const apiSchema = baseSchema.extend({
@@ -21,10 +29,44 @@ const apiSchema = baseSchema.extend({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   CORS_ORIGIN: z.url({ protocol: /^https?$/ }),
   JWT_ACCESS_SECRET: secret,
+  /**
+   * How many reverse proxies stand in front of the API. Too low and all clients
+   * share one rate limit; too high and clients can fake their address.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
 });
 
 export type ApiEnv = z.infer<typeof apiSchema>;
-export type WorkerEnv = z.infer<typeof baseSchema>;
+export type WorkerEnv = BaseEnv;
+
+type BaseEnv = z.infer<typeof baseSchema>;
+
+/** Rules that involve more than one variable. */
+function checkCombinations(env: BaseEnv, context: z.RefinementCtx): void {
+  if (env.ALLOW_PRIVATE_ENDPOINTS && env.NODE_ENV === 'production') {
+    context.addIssue({
+      code: 'custom',
+      path: ['ALLOW_PRIVATE_ENDPOINTS'],
+      message: 'must not be on in production',
+    });
+  }
+  if (env.PREVIOUS_ENCRYPTION_KEY !== undefined) {
+    if (env.ENCRYPTION_KEY_VERSION < 2) {
+      context.addIssue({
+        code: 'custom',
+        path: ['ENCRYPTION_KEY_VERSION'],
+        message: 'must go up by one when the key changes',
+      });
+    }
+    if (env.PREVIOUS_ENCRYPTION_KEY === env.ENCRYPTION_KEY) {
+      context.addIssue({
+        code: 'custom',
+        path: ['PREVIOUS_ENCRYPTION_KEY'],
+        message: 'must differ from ENCRYPTION_KEY',
+      });
+    }
+  }
+}
 
 function parse<T>(schema: z.ZodType<T>, env: Record<string, unknown>): T {
   const result = schema.safeParse(env);
@@ -38,8 +80,8 @@ function parse<T>(schema: z.ZodType<T>, env: Record<string, unknown>): T {
 }
 
 export const parseApiEnv = (env: Record<string, unknown>): ApiEnv =>
-  parse(apiSchema, env);
+  parse(apiSchema.superRefine(checkCombinations), env);
 
 /** The worker never receives the JWT secrets: it has no use for them. */
 export const parseWorkerEnv = (env: Record<string, unknown>): WorkerEnv =>
-  parse(baseSchema, env);
+  parse(baseSchema.superRefine(checkCombinations), env);

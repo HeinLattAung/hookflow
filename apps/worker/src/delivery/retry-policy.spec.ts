@@ -37,6 +37,7 @@ describe('retryDelayMs', () => {
     for (const errorCode of ['timeout', 'dns', 'connection'] as const) {
       expect(retryDelayMs(1, { ...timing, errorCode })).not.toBeNull();
     }
+    expect(retryDelayMs(1, { ...timing, errorCode: 'blocked_ip' })).toBeNull();
   });
 
   it('waits as long as the receiver asks, up to an hour', () => {

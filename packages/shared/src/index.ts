@@ -1,4 +1,6 @@
 export * from './event-types.js';
+export * from './keyring.js';
+export * from './public-address.js';
 export * from './queue.js';
 export * from './replay.js';
 export * from './secret-box.js';

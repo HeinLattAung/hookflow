@@ -1,7 +1,8 @@
 import type { ApiEnv } from '@hookflow/config';
 import type { Prisma } from '@hookflow/database';
-import { sealSecret } from '@hookflow/shared';
+import { looksPublic, SecretKeyring } from '@hookflow/shared';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -18,7 +19,8 @@ import type {
 
 /** Bounds the work of accepting one event, which writes a row per endpoint. */
 export const MAX_ENDPOINTS = 50;
-const KEY_VERSION = 1;
+/** Every valid secret adds a signature to each webhook. */
+const MAX_VALID_SECRETS = 5;
 
 const publicFields = {
   id: true,
@@ -32,16 +34,15 @@ const publicFields = {
 
 @Injectable()
 export class EndpointsService {
-  private readonly encryptionKey: Buffer;
+  private readonly keyring: SecretKeyring;
+  private readonly allowPrivate: boolean;
 
   constructor(
     private readonly prisma: PrismaService,
     config: ConfigService<ApiEnv, true>,
   ) {
-    this.encryptionKey = Buffer.from(
-      config.get('ENCRYPTION_KEY', { infer: true }),
-      'base64',
-    );
+    this.keyring = SecretKeyring.fromConfig(config);
+    this.allowPrivate = config.get('ALLOW_PRIVATE_ENDPOINTS', { infer: true });
   }
 
   /** The only time the signing secret is returned. It is stored encrypted. */
@@ -51,7 +52,7 @@ export class EndpointsService {
     projectId: string,
     input: CreateEndpointInput,
   ) {
-    const secret = `whsec_${randomToken()}`;
+    this.assertPublicUrl(input.url);
     return this.prisma.$transaction(async (tx) => {
       // One creation at a time, so the limit holds. NO KEY lets events through.
       await tx.$executeRaw`SELECT 1 FROM projects WHERE id = ${projectId}::uuid FOR NO KEY UPDATE`;
@@ -68,14 +69,7 @@ export class EndpointsService {
         data: { ...input, projectId },
         select: publicFields,
       });
-      await tx.endpointSecret.create({
-        data: {
-          projectId,
-          endpointId: endpoint.id,
-          keyVersion: KEY_VERSION,
-          ...sealSecret(secret, this.encryptionKey, endpoint.id),
-        },
-      });
+      const secret = await this.createSecret(tx, projectId, endpoint.id);
       await recordAudit(tx, actor, {
         organizationId,
         projectId,
@@ -112,9 +106,62 @@ export class EndpointsService {
     id: string,
     input: UpdateEndpointInput,
   ) {
+    if (input.url !== undefined) this.assertPublicUrl(input.url);
     return this.change(actor, organizationId, projectId, id, input, {
       action: 'endpoint.updated',
       metadata: input,
+    });
+  }
+
+  /**
+   * Both secrets sign every webhook until the old one expires, so the receiver
+   * can switch at any moment in between.
+   */
+  rotateSecret(
+    actor: Actor,
+    organizationId: string,
+    projectId: string,
+    id: string,
+    overlapHours: number,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      // One rotation at a time per endpoint.
+      const found = await tx.$executeRaw`
+        SELECT 1 FROM endpoints
+        WHERE project_id = ${projectId}::uuid AND id = ${id}::uuid AND deleted_at IS NULL
+        FOR NO KEY UPDATE`;
+      if (found === 0) throw new NotFoundException();
+
+      const now = Date.now();
+      const expiresAt = new Date(now + overlapHours * 60 * 60 * 1000);
+      // Secrets from earlier rotations may end sooner, but never later.
+      await tx.endpointSecret.updateMany({
+        where: {
+          projectId,
+          endpointId: id,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: expiresAt } }],
+        },
+        data: { expiresAt },
+      });
+      const valid = await tx.endpointSecret.count({
+        where: { projectId, endpointId: id, expiresAt: { gt: new Date(now) } },
+      });
+      if (valid >= MAX_VALID_SECRETS) {
+        throw new ConflictException(
+          'Too many old secrets are still valid. Rotate with overlapHours 0 to end them',
+        );
+      }
+
+      const secret = await this.createSecret(tx, projectId, id);
+      await recordAudit(tx, actor, {
+        organizationId,
+        projectId,
+        action: 'endpoint.secret_rotated',
+        targetType: 'endpoint',
+        targetId: id,
+        metadata: { overlapHours },
+      });
+      return { secret, previousSecretExpiresAt: expiresAt };
     });
   }
 
@@ -129,6 +176,23 @@ export class EndpointsService {
     await this.change(actor, organizationId, projectId, id, data, {
       action: 'endpoint.deleted',
     });
+  }
+
+  private assertPublicUrl(url: string): void {
+    if (this.allowPrivate || looksPublic(new URL(url))) return;
+    throw new BadRequestException('url must be a public address');
+  }
+
+  private async createSecret(
+    tx: Prisma.TransactionClient,
+    projectId: string,
+    endpointId: string,
+  ): Promise<string> {
+    const secret = `whsec_${randomToken()}`;
+    await tx.endpointSecret.create({
+      data: { projectId, endpointId, ...this.keyring.seal(secret, endpointId) },
+    });
+    return secret;
   }
 
   private change(

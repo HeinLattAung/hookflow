@@ -1,9 +1,13 @@
+import { randomBytes } from 'node:crypto';
 import type { Prisma } from '@hookflow/database';
+import { SecretKeyring } from '@hookflow/shared';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { DeliveryService } from '../src/delivery/delivery.service.js';
 import { RecoveryService } from '../src/recovery/recovery.service.js';
 import { ReplayService } from '../src/replay/replay.service.js';
-import { config, createEndpoint } from './fixtures.js';
+import { KeyRotationService } from '../src/recovery/key-rotation.service.js';
+import { addSecret, config, createEndpoint, env } from './fixtures.js';
 
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1000);
 
@@ -94,6 +98,42 @@ describe('recovery and replay', () => {
         expect((await read(id)).attempts).toHaveLength(1);
       }
     });
+  });
+
+  it('re-encrypts every secret with a new encryption key', async () => {
+    const next = {
+      ...env,
+      ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      ENCRYPTION_KEY_VERSION: 2,
+    };
+    const rotation = () =>
+      new KeyRotationService(
+        prisma,
+        new ConfigService<never, true>({
+          ...next,
+          PREVIOUS_ENCRYPTION_KEY: env.ENCRYPTION_KEY,
+        }),
+      );
+    await prisma.endpointSecret.deleteMany();
+    const secrets = await Promise.all(
+      Array.from({ length: 150 }, (_, i) =>
+        addSecret(prisma, projectId, endpointId, new Date(Date.now() + i)),
+      ),
+    );
+    // Two workers at once.
+    const counts = await Promise.all([
+      rotation().reencryptBatch(),
+      rotation().reencryptBatch(),
+    ]);
+    counts.push(await rotation().reencryptBatch());
+    expect(counts.reduce((sum, count) => sum + count)).toBe(150);
+    expect(await rotation().reencryptBatch()).toBe(0);
+
+    const withoutOldKey = new SecretKeyring(next);
+    const rows = await prisma.endpointSecret.findMany();
+    expect(
+      rows.map((row) => withoutOldKey.open(row, endpointId)).sort(),
+    ).toEqual(secrets.sort());
   });
 
   describe('lost jobs', () => {

@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Ip,
   Post,
   Req,
   Res,
@@ -20,7 +21,10 @@ import {
   registerSchema,
 } from './auth.schemas.js';
 import { AuthService, type Session } from './auth.service.js';
+import { clientAddress } from '../rate-limit/client-address.js';
+import { RateLimiter } from '../rate-limit/rate-limiter.js';
 import { type Actor, CurrentActor, Public } from './request-context.js';
+import { sha256 } from './tokens.js';
 
 export const REFRESH_COOKIE = 'hookflow_refresh';
 
@@ -32,6 +36,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly prisma: PrismaService,
+    private readonly limiter: RateLimiter,
     config: ConfigService<ApiEnv, true>,
   ) {
     this.cookieOptions = {
@@ -46,8 +51,10 @@ export class AuthController {
   @Post('auth/register')
   async register(
     @Body({ schema: registerSchema }) input: RegisterInput,
+    @Ip() ip: string,
     @Res({ passthrough: true }) response: Response,
   ) {
+    await this.limiter.take(response, 'register', clientAddress(ip));
     return this.respond(response, await this.auth.register(input));
   }
 
@@ -56,8 +63,16 @@ export class AuthController {
   @Post('auth/login')
   async login(
     @Body({ schema: loginSchema }) input: LoginInput,
+    @Ip() ip: string,
     @Res({ passthrough: true }) response: Response,
   ) {
+    const address = clientAddress(ip);
+    // Hashed, so Redis holds no email addresses.
+    const account = Buffer.from(sha256(input.email)).toString('hex');
+    // The account comes last: a blocked address must not use up its allowance.
+    await this.limiter.take(response, 'loginAddress', address);
+    await this.limiter.take(response, 'loginPair', `${address}:${account}`);
+    await this.limiter.take(response, 'loginAccount', account);
     return this.respond(response, await this.auth.login(input));
   }
 
@@ -69,6 +84,7 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
+    await this.limiter.take(response, 'refresh', clientAddress(request.ip));
     const token = readRefreshToken(request);
     if (!token) throw new UnauthorizedException();
     return this.respond(response, await this.auth.refresh(token));

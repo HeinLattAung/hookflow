@@ -54,6 +54,7 @@ A receiver should:
 | No status within 10 seconds                    | `timeout`         | `pending`, then `dead` |
 | Host name not found                            | `dns`             | `pending`, then `dead` |
 | Connection refused or broken, or TLS failed    | `connection`      | `pending`, then `dead` |
+| The address is private                         | `blocked_ip`      | `dead`                 |
 | Endpoint or project deleted, endpoint disabled | Nothing, not sent | `canceled`             |
 
 A temporary failure is retried up to four times; see [reliability](reliability.md).
@@ -74,11 +75,10 @@ The status line decides the result. If the body then stalls, a 2xx still counts:
 
 **Built by hand, not `@nestjs/webhooks`.** That module does signing, fan-out, retries and SSRF protection. It is a good choice for an app that needs webhooks, but here they are the product.
 
-**`node:http`, not `fetch`.** Step 7 must check the IP address of each new connection, which `fetch` allows only with an extra package. Connections are not reused for the same reason, at the cost of a new TLS handshake per webhook.
+**`node:http`, not `fetch`.** The worker must [check the IP address](security.md#webhooks-to-private-networks-ssrf) of each new connection, which `fetch` allows only with an extra package. Connections are not reused for the same reason, at the cost of a new TLS handshake per webhook.
 
 **Own header names.** The [Standard Webhooks](https://www.standardwebhooks.com) convention would let receivers use existing libraries. HookFlow keeps the headers from its original plan; step 8 adds an SDK that verifies them.
 
 ## Known gaps
 
-- **Private addresses are not blocked.** The worker will call `localhost` and internal services, and the API then shows their answers. Do not run it publicly before step 7.
 - **Slow endpoints can delay others.** A worker makes 20 attempts at once. Twenty endpoints that never answer block it for up to 10 seconds. Running more workers helps; limits per endpoint do not exist yet.

@@ -38,16 +38,16 @@ The role is read from the database on every request instead of being stored in t
 
 ## Routes are closed by default
 
-Two global guards run on every route:
+Three global guards run on every route:
 
 1. `AuthGuard` requires a signed-in user, unless the route is marked `@Public()` or `@ApiKeyAuth()`.
-2. `AccessGuard` handles routes with an organization or project ID. It answers 404 to outsiders, so they cannot learn which IDs exist, and 403 to members whose role is too low. A route that forgets `@RequireRole()` is refused.
+2. `RateLimitGuard` limits each caller; see [security](security.md#rate-limits).
+3. `AccessGuard` handles routes with an organization or project ID. It answers 404 to outsiders, so they cannot learn which IDs exist, and 403 to members whose role is too low. A route that forgets `@RequireRole()` is refused.
 
 One test reads every route from the OpenAPI document and calls it as an outsider and without a token. New routes are covered automatically.
 
 ## Known gaps
 
-- **No rate limiting until step 7.** Login can be guessed at full speed, and each attempt costs the server a slow hash. Do not expose the API publicly before then.
 - **Registration reveals whether an email has an account.** Hiding that needs email verification, which needs an email service.
 - **No password reset or email verification**, for the same reason. Members can only be added once they have an account.
 - **Expired refresh tokens are not deleted yet.**

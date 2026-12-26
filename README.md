@@ -2,7 +2,7 @@
 
 A webhook delivery platform, similar in concept to Svix. Applications send events to one API; HookFlow signs them, delivers them to every subscribed endpoint, and retries or replays the ones that fail.
 
-**Status: in progress.** Accounts, organizations, roles, projects, API keys, endpoints and events work through the API, and the worker delivers signed webhooks. Failed deliveries are retried, and can be replayed. Private network addresses are not blocked yet, so do not run it publicly. See the [roadmap](docs/roadmap.md).
+**Status: in progress.** Accounts, organizations, roles, projects, API keys, endpoints and events work through the API, and the worker delivers signed webhooks. Failed deliveries are retried, and can be replayed. Private network addresses are blocked, and requests are rate limited. The dashboard is still empty. See the [roadmap](docs/roadmap.md).
 
 ## Run it
 
@@ -43,4 +43,4 @@ If port 5432 or 6379 is taken, change `POSTGRES_PORT` or `REDIS_PORT` in `.env`,
 | `packages/shared`   | Constants shared between apps                 |
 | `packages/sdk`      | Node.js SDK (types only so far)               |
 
-Design: [architecture](docs/architecture/overview.md), [database](docs/architecture/database.md), [authentication](docs/architecture/authentication.md), [event ingestion](docs/architecture/ingestion.md), [delivery](docs/architecture/delivery.md), [reliability](docs/architecture/reliability.md) and [decisions](docs/decisions).
+Design: [architecture](docs/architecture/overview.md), [database](docs/architecture/database.md), [authentication](docs/architecture/authentication.md), [event ingestion](docs/architecture/ingestion.md), [delivery](docs/architecture/delivery.md), [reliability](docs/architecture/reliability.md), [security](docs/architecture/security.md) and [decisions](docs/decisions).
