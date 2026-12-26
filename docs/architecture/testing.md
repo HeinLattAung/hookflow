@@ -47,4 +47,4 @@ On 2026-12-26, on an Apple laptop with 10 cores assigned to Docker. The API, one
 
 [ci.yml](../../.github/workflows/ci.yml) runs all of this on GitHub for every pull request and push to `main`. The load test is small there and kills the worker, because shared runners are too slow to say anything about speed.
 
-The workflow has not run on GitHub yet, because the repository has no remote. Its commands passed on 2026-12-26 in a clean copy on Linux with Node 24, except the ones that manage Docker containers.
+It first ran on GitHub on 2026-12-26, and both jobs passed in under 4 minutes.

@@ -105,4 +105,4 @@ Start with the [architecture](docs/architecture/overview.md). It has a diagram a
 
 ## Limits
 
-This is a portfolio project that has only run locally. The CI workflow has not run on GitHub yet. There is no hosting, no email (so no password reset) and no cleanup of old data. Accessibility was checked with a program and the keyboard, not with a real screen reader. The [case study](docs/case-study.md#what-is-missing) and each architecture page list what is missing.
+This is a portfolio project. It runs locally and in CI, and has never run in production. There is no hosting, no email (so no password reset) and no cleanup of old data. Accessibility was checked with a program and the keyboard, not with a real screen reader. The [case study](docs/case-study.md#what-is-missing) and each architecture page list what is missing.
