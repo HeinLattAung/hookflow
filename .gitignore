@@ -13,6 +13,7 @@ node_modules/
 dist/
 build/
 .next/
+apps/dashboard/public/
 .turbo/
 coverage/
 *.tsbuildinfo

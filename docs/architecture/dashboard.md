@@ -86,6 +86,7 @@ The rules are in [DESIGN.md](../../DESIGN.md), and why these libraries: [decisio
 - `app/globals.css` holds every colour, size and corner. Tailwind's own values are removed, so a class outside the design has no effect. A test checks the contrast of the text colours in light and dark.
 - `components/` holds the shared parts. Pages do not style their own buttons, fields or dialogs.
 - The public page `/` needs no account and asks the API for nothing. Its route is a sample: `lib/simulation.ts` repeats the waits of the worker without the random part, and shows them faster. **When the waits in `retry-policy.ts` change, change them there too**, and in the text of the page. The webhook on the page is signed with the secret `whsec_example`, and a browser test checks the signature.
+- `pnpm --filter dashboard build:showcase` builds the public page for hosting without the API: it adds the recording, leads to GitHub instead of signing in, and sends `/login`, `/register` and `/projects` back to `/`. `apps/dashboard/vercel.json` uses it, with `apps/dashboard` as the root directory in Vercel. [Why](../decisions/0005-public-page-on-vercel.md)
 - `/design` shows every part in every state. It needs no account, holds only sample data, and no page links to it. The browser tests use it to check the keyboard and phone behaviour.
 
 ## Analytics

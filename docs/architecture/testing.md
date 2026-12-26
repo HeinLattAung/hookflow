@@ -1,10 +1,11 @@
 # Testing
 
-| Command             | Runs                                                             | Needs                |
-| ------------------- | ---------------------------------------------------------------- | -------------------- |
-| `pnpm check`        | Formatting, lint, types, unit, API and integration tests, builds | `pnpm infra:up`      |
-| `pnpm test:browser` | The main flows in a real browser                                 | also Chromium, below |
-| `pnpm test:load`    | Events at a fixed rate, and a check that each one arrived        | also Docker, for k6  |
+| Command              | Runs                                                               | Needs                |
+| -------------------- | ------------------------------------------------------------------ | -------------------- |
+| `pnpm check`         | Formatting, lint, types, unit, API and integration tests, builds   | `pnpm infra:up`      |
+| `pnpm test:browser`  | The main flows in a real browser                                   | also Chromium, below |
+| `pnpm test:showcase` | The public page on its own, as it is hosted: no API, no dead links | Chromium             |
+| `pnpm test:load`     | Events at a fixed rate, and a check that each one arrived          | also Docker, for k6  |
 
 ```bash
 pnpm --filter @hookflow/system-tests exec playwright install --only-shell chromium

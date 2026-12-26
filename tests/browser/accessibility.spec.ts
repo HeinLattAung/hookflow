@@ -1,6 +1,5 @@
 import { HookFlow } from '@hookflow/sdk';
 import type { Page } from '@playwright/test';
-import axe from 'axe-core';
 import {
   call,
   createOrganization,
@@ -8,23 +7,10 @@ import {
   register,
 } from '../account.ts';
 import { API_URL } from '../stack.ts';
+import { problems } from './axe.ts';
 import { expect, signIn, test } from './fixtures.ts';
 
 test.use({ hasTouch: true });
-
-/** Rules of WCAG 2.2 AA and good practice that a program can check. */
-async function problems(page: Page): Promise<string[]> {
-  await page.evaluate(axe.source);
-  return page.evaluate(async () => {
-    const { axe } = window as unknown as { axe: typeof import('axe-core') };
-    const { violations } = await axe.run({
-      rules: { 'target-size': { enabled: true } },
-    });
-    return violations.flatMap(({ id, nodes }) =>
-      nodes.map(({ html }) => `${id}: ${html.slice(0, 200)}`),
-    );
-  });
-}
 
 /** Links and controls that a finger can miss: less than 44 pixels high. */
 const smallTargets = (page: Page): Promise<string[]> =>

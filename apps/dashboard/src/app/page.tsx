@@ -6,6 +6,7 @@ import { LiveRoute } from '@/components/public/live-route';
 import { SendExample } from '@/components/public/send-example';
 import { ButtonLink, Code } from '@/components/ui';
 import { API_URL } from '@/lib/api';
+import { GITHUB_URL, SHOWCASE } from '@/lib/showcase';
 
 export const metadata: Metadata = {
   title: { absolute: 'HookFlow: a failed webhook is not a lost webhook' },
@@ -39,10 +40,10 @@ export default function Home() {
           <Logo />
           {/* Leads to the sign-in form, or straight in with a session. */}
           <Link
-            href="/projects"
+            href={SHOWCASE ? GITHUB_URL : '/projects'}
             className="inline-flex min-h-9 items-center underline-offset-4 hover:underline pointer-coarse:min-h-11"
           >
-            Sign in
+            {SHOWCASE ? 'GitHub' : 'Sign in'}
           </Link>
         </div>
       </header>
@@ -60,10 +61,21 @@ export default function Home() {
                   down.
                 </p>
                 <div className="mt-6 flex flex-wrap gap-3">
-                  <ButtonLink kind="primary" href="/register">
-                    Create an account
-                  </ButtonLink>
-                  <ButtonLink href="#send">See the code</ButtonLink>
+                  {SHOWCASE ? (
+                    <>
+                      <ButtonLink kind="primary" href="#demo">
+                        Watch the demo
+                      </ButtonLink>
+                      <ButtonLink href={GITHUB_URL}>Code on GitHub</ButtonLink>
+                    </>
+                  ) : (
+                    <>
+                      <ButtonLink kind="primary" href="/register">
+                        Create an account
+                      </ButtonLink>
+                      <ButtonLink href="#send">See the code</ButtonLink>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -75,6 +87,28 @@ export default function Home() {
             </section>
           </div>
         </div>
+
+        {SHOWCASE && (
+          <Section id="demo" title="The whole app in one minute">
+            <video
+              controls
+              muted
+              playsInline
+              preload="none"
+              poster="/overview-light.png"
+              src="/demo.mp4"
+              width={1280}
+              height={800}
+              aria-label="Recording of the dashboard"
+              className="h-auto w-full max-w-240 border border-line"
+            />
+            <p className="mt-3 max-w-prose text-small text-soft">
+              A receiver breaks, and one click sends the webhook again. Then
+              HookFlow&apos;s own worker is killed while sending, and another
+              one takes over. The recording has captions and no sound.
+            </p>
+          </Section>
+        )}
 
         <Section id="send" title="One request in, one signed webhook out">
           <div className="grid gap-x-10 gap-y-10 md:grid-cols-2">
@@ -121,15 +155,27 @@ export default function Home() {
           </p>
         </Section>
 
-        <Section title="Try it with your own endpoint">
-          <p className="mb-6 max-w-prose text-soft">
-            Create an account and a project. A guide then takes you to the first
-            webhook that arrives.
-          </p>
-          <ButtonLink kind="primary" href="/register">
-            Create an account
-          </ButtonLink>
-        </Section>
+        {SHOWCASE ? (
+          <Section title="Run it on your own computer">
+            <p className="mb-6 max-w-prose text-soft">
+              This site is only the first page. The app needs Node.js, pnpm and
+              Docker, and the instructions are on GitHub.
+            </p>
+            <ButtonLink href={`${GITHUB_URL}#run-it`}>
+              How to run HookFlow
+            </ButtonLink>
+          </Section>
+        ) : (
+          <Section title="Try it with your own endpoint">
+            <p className="mb-6 max-w-prose text-soft">
+              Create an account and a project. A guide then takes you to the
+              first webhook that arrives.
+            </p>
+            <ButtonLink kind="primary" href="/register">
+              Create an account
+            </ButtonLink>
+          </Section>
+        )}
       </main>
       <footer className="border-t border-line">
         <div
@@ -139,8 +185,15 @@ export default function Home() {
             HookFlow is a portfolio project. It runs on your own computer, costs
             nothing and has no customers.
           </p>
-          <a href={`${API_URL}/docs`} className="tap underline">
-            API reference
+          <a
+            href={
+              SHOWCASE
+                ? `${GITHUB_URL}/blob/main/docs/case-study.md`
+                : `${API_URL}/docs`
+            }
+            className="tap underline"
+          >
+            {SHOWCASE ? 'Case study' : 'API reference'}
           </a>
         </div>
       </footer>

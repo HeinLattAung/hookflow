@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test';
+import { problems } from '../browser/axe.ts';
+
+test('nothing on the page needs the API or an account', async ({
+  page,
+  baseURL,
+}) => {
+  const foreign: string[] = [];
+  const failed: string[] = [];
+  page.on('request', (request) => {
+    if (!request.url().startsWith(baseURL!)) foreign.push(request.url());
+  });
+  page.on('response', (response) => {
+    if (response.status() >= 400) failed.push(response.url());
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const links = await page
+    .getByRole('link')
+    .evaluateAll((all) => all.map((link) => link.getAttribute('href')));
+  expect(links.length).toBeGreaterThan(4);
+  for (const link of links) {
+    expect(link).toMatch(
+      /^(\/|#demo|https:\/\/github\.com\/HeinLattAung\/hookflow.*)$/,
+    );
+  }
+  await page.getByRole('button', { name: 'Break the receiver' }).click();
+  await expect(page.getByText('HookFlow keeps trying')).toBeVisible();
+  expect(foreign).toEqual([]);
+  expect(failed).toEqual([]);
+});
+
+test('the recording is there', async ({ page, request }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Watch the demo' }).click();
+  const video = page.getByLabel('Recording of the dashboard');
+  await expect(video).toBeInViewport();
+  for (const name of ['src', 'poster']) {
+    const response = await request.get((await video.getAttribute(name))!);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toMatch(/^(video|image)\//);
+  }
+});
+
+test('pages that need the API lead back to the first page', async ({
+  page,
+}) => {
+  for (const path of ['/login?next=/x', '/register', '/projects/a/events']) {
+    await page.goto(path);
+    expect(new URL(page.url()).pathname).toBe('/');
+  }
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`it is accessible and fits in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    for (const width of [375, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      expect(await problems(page), `${width}`).toEqual([]);
+      const overflow = 'document.documentElement.scrollWidth - innerWidth';
+      expect(await page.evaluate(overflow), `${width}`).toBe(0);
+    }
+  });
+}

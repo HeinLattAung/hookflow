@@ -3,6 +3,17 @@ import type { NextConfig } from 'next';
 // All data comes from the API in the browser, after sign-in. The server only
 // sends the pages, so there is nothing for it to cache.
 const nextConfig: NextConfig = {
+  // Without the API, these pages could only show errors.
+  redirects: () =>
+    Promise.resolve(
+      process.env.NEXT_PUBLIC_SHOWCASE === 'true'
+        ? ['/login', '/register', '/projects/:path*'].map((source) => ({
+            source,
+            destination: '/',
+            permanent: false,
+          }))
+        : [],
+    ),
   headers: () =>
     Promise.resolve([
       {

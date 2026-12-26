@@ -16,6 +16,10 @@
         "dist/**"
       ]
     },
+    "build:showcase": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/media/*"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**", "public/**"]
+    },
     "lint": {
       "dependsOn": ["^build", "generate"]
     },

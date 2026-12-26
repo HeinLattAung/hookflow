@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Logo } from '@/components/logo';
 import { Missing } from '@/components/states';
+import { SHOWCASE } from '@/lib/showcase';
 
 export const metadata: Metadata = { title: 'Page not found' };
 
@@ -10,8 +11,8 @@ export default function NotFound() {
       <Logo />
       <Missing
         title="This page does not exist"
-        href="/projects"
-        link="See your projects"
+        href={SHOWCASE ? '/' : '/projects'}
+        link={SHOWCASE ? 'Go to the first page' : 'See your projects'}
       >
         The address may be old or mistyped.
       </Missing>
