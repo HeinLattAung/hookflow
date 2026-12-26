@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import type { PrismaClient } from '@hookflow/database';
 
 const HOUR = 3_600_000;
+/** From the first attempt to each one, with waits like the real ones. */
+const STARTS = [0, 6_000, 43_000, 195_000];
 const TYPES = ['order.created', 'order.paid', 'order.shipped', 'user.created'];
 
 /** A UUIDv7 made at that moment. Analytics finds a period by the IDs. */
@@ -42,7 +44,8 @@ export async function addHistory(
     const outage = ago > 5 * HOUR && ago < 6 * HOUR;
     for (const [index, endpointId] of endpointIds.entries()) {
       const dead = index === 0 && outage && Math.random() < 0.5;
-      const count = !dead && Math.random() < 0.06 ? 2 : 1;
+      const isLate = !dead && Math.random() < 0.06;
+      const count = isLate ? 2 + Math.floor(Math.random() ** 2 * 3) : 1;
       const id = idAt(time);
       deliveries.push({
         projectId,
@@ -53,14 +56,14 @@ export async function addHistory(
         attemptCount: count,
         nextAttemptAt: null,
         createdAt: new Date(time),
-        finishedAt: new Date(time + (count - 1) * 6000 + 200),
+        finishedAt: new Date(time + STARTS[count - 1]! + 200),
       });
       for (let number = 1; number <= count; number++) {
         attempts.push({
           projectId,
           deliveryId: id,
           attemptNumber: number,
-          startedAt: new Date(time + (number - 1) * 6000),
+          startedAt: new Date(time + STARTS[number - 1]!),
           durationMs: Math.round(40 + 90 * Math.random() ** 2),
           responseStatus: dead ? 404 : number === count ? 200 : 503,
         });

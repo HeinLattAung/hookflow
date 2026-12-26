@@ -13,21 +13,33 @@ The recording shows the real app ([as a video](docs/media/demo.mp4)). The [case 
 - **Customers' URLs are treated as hostile.** The worker checks the address it really connects to, so webhooks cannot reach private networks. [Security](docs/architecture/security.md)
 - **Tenants are separated by the database**, not only by code: every key of a project's data includes the project. [Database](docs/architecture/database.md#multi-tenancy)
 - **Tested as a whole.** Unit, API, integration, browser and load tests, with Prometheus alerts that have tests too. [Testing](docs/architecture/testing.md)
+- **A dashboard with its own design.** It works on a phone and with the keyboard alone, and every page is checked for accessibility in light and dark. [The rules](DESIGN.md)
+
+## The dashboard
+
+Every delivery has a route: the attempts, the waits between them and how it ended.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/delivery-dark.png">
+  <img src="docs/media/delivery-light.png" alt="A list of deliveries. The open one failed three times with 503, and arrived at the fourth attempt after 3 minutes and 15 seconds.">
+</picture>
+
+The overview says first whether someone must act. Below it, all endpoints share one clock, so an outage is easy to see.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/overview-dark.png">
-  <img src="docs/media/overview-light.png" alt="The dashboard: delivery rate, response times and a chart of the last 24 hours, with sample data">
+  <img src="docs/media/overview-light.png" alt="The overview, titled Nothing needs you. Two endpoints over 24 hours, one of them with an outage marked in red. The data is invented.">
 </picture>
 
 ## Built with
 
-| Part        | Technology                                          |
-| ----------- | --------------------------------------------------- |
-| API, worker | TypeScript, NestJS, Prisma, BullMQ                  |
-| Data        | PostgreSQL, Redis                                   |
-| Dashboard   | Next.js, React, TanStack Query, Tailwind CSS        |
-| Tests       | Vitest, Playwright, k6                              |
-| Operations  | Docker Compose, Prometheus, Grafana, GitHub Actions |
+| Part        | Technology                                            |
+| ----------- | ----------------------------------------------------- |
+| API, worker | TypeScript, NestJS, Prisma, BullMQ                    |
+| Data        | PostgreSQL, Redis                                     |
+| Dashboard   | Next.js, React, TanStack Query, Tailwind CSS, Base UI |
+| Tests       | Vitest, Playwright, axe-core, k6                      |
+| Operations  | Docker Compose, Prometheus, Grafana, GitHub Actions   |
 
 Everything runs locally and costs nothing.
 
@@ -44,7 +56,7 @@ pnpm db:migrate  # creates the tables
 pnpm dev         # dashboard, API and worker
 ```
 
-Open http://localhost:3000, create an account and a project, and the dashboard shows how to send the first event. Or run `pnpm demo` in a second terminal: it sends a real webhook to a receiver on your computer, which fails once, so you also see a retry. `pnpm demo:seed` adds a demo account with sample data; its login is at the top of `tests/demo/seed.ts`.
+Open http://localhost:3000. The first page has a sample delivery that you can break and repair. Create an account and a project, and a guide leads to the first webhook. Or run `pnpm demo` in a second terminal: it sends a real webhook to a receiver on your computer, which fails once, so you also see a retry. `pnpm demo:seed` adds a demo account with sample data; its login is at the top of `tests/demo/seed.ts`.
 
 | Service       | Address                                           |
 | ------------- | ------------------------------------------------- |
@@ -73,7 +85,7 @@ The [SDK](packages/sdk/README.md) also verifies webhooks on the receiving side. 
 
 ## Find your way
 
-Start with the [architecture](docs/architecture/overview.md). It has a diagram and a guide to all other pages. The [decisions](docs/decisions) explain the choices of tools.
+Start with the [architecture](docs/architecture/overview.md). It has a diagram and a guide to all other pages. The [decisions](docs/decisions) explain the choices of tools, and [DESIGN.md](DESIGN.md) holds the rules of the interface.
 
 | Path                | Contents                                      |
 | ------------------- | --------------------------------------------- |
@@ -93,4 +105,4 @@ Start with the [architecture](docs/architecture/overview.md). It has a diagram a
 
 ## Limits
 
-This is a portfolio project that has only run locally. The CI workflow has not run on GitHub yet. There is no hosting, no email and no cleanup of old data, and managing members is only in the API. The [case study](docs/case-study.md#what-is-missing) and each architecture page list what is missing.
+This is a portfolio project that has only run locally. The CI workflow has not run on GitHub yet. There is no hosting, no email (so no password reset) and no cleanup of old data. Accessibility was checked with a program and the keyboard, not with a real screen reader. The [case study](docs/case-study.md#what-is-missing) and each architecture page list what is missing.

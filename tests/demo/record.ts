@@ -3,7 +3,7 @@
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { HookFlow } from '@hookflow/sdk';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import {
   call,
   createOrganization,
@@ -62,19 +62,43 @@ try {
     return tab;
   };
 
+  // One that arrived late has the most interesting route.
+  const late = await stack.prisma.eventDelivery.findFirstOrThrow({
+    where: { projectId: project.projectId, status: 'succeeded' },
+    orderBy: [{ attemptCount: 'desc' }, { createdAt: 'desc' }],
+  });
+  const latePage = `${DASHBOARD_URL}/projects/${project.projectId}/deliveries/${late.id}`;
+  const save = async (tab: Page, name: string) => {
+    await tab.waitForLoadState('networkidle');
+    await sleep(500);
+    await tab.screenshot({ path: resolve(media, `${name}.png`) });
+  };
   for (const colorScheme of ['light', 'dark'] as const) {
     const tab = await signedIn({ colorScheme, deviceScaleFactor: 2 });
-    await sleep(500);
-    await tab.screenshot({
-      path: resolve(media, `overview-${colorScheme}.png`),
-    });
+    await save(tab, `overview-${colorScheme}`);
+    await tab.goto(latePage);
+    await tab.getByText('What HookFlow sends').waitFor();
+    await save(tab, `delivery-${colorScheme}`);
+    if (colorScheme === 'light') {
+      await tab.goto(DASHBOARD_URL);
+      await save(tab, 'public-page');
+      await tab.setViewportSize({ width: 390, height: 844 });
+      await tab.goto(latePage);
+      await tab.getByText('What HookFlow sends').waitFor();
+      await save(tab, 'delivery-phone');
+    }
     await tab.context().close();
   }
 
   const page = await signedIn({ colorScheme: 'light' });
   const video = await startRecorder(page, frames);
   const openNewest = () =>
-    video.click(page.getByRole('row').nth(1).getByRole('link').first());
+    video.click(
+      page
+        .getByRole('group', { name: 'Deliveries', exact: true })
+        .getByRole('link')
+        .first(),
+    );
 
   await video.card(
     'HookFlow',
@@ -99,20 +123,24 @@ try {
   await video.say('The dashboard shows that someone must act.', 2200);
   await video.click(failures);
   await openNewest();
-  await page.getByText('refused with 404').waitFor();
+  await page.getByText('Refused with 404').waitFor();
   await video.say('Every attempt is recorded, with the answer that came back.');
 
   receiver.answer = (response) => response.end('ok');
   await video.say('They fix their server. One click sends the webhook again.');
-  await video.click(page.getByRole('button', { name: 'Replay', exact: true }));
-  await page.getByText('accepted with 200').waitFor();
+  await video.click(
+    page.getByRole('button', { name: 'Send again', exact: true }),
+  );
+  await page.getByText('Accepted with 200').waitFor();
   await video.say('Delivered.', 2000);
 
   // The receiver gets the webhook, but the worker dies before the answer.
   receiver.answer = (response) =>
     void setTimeout(() => response.end('ok'), 9000);
   const before = receiver.received.length;
-  await video.click(page.getByRole('link', { name: 'Deliveries' }));
+  await video.click(
+    page.getByRole('link', { name: 'Deliveries', exact: true }),
+  );
   await video.say(
     'Now a harder case: our own worker dies in the middle of a delivery.',
   );
@@ -123,9 +151,14 @@ try {
   while (receiver.received.length === before) await sleep(20);
   await stack.crashWorker();
   receiver.answer = (response) => response.end('ok');
-  await page.getByRole('row', { name: /Sending/ }).waitFor();
+  await page
+    .getByRole('link', { name: /Sending/ })
+    .first()
+    .waitFor();
   await openNewest();
-  await page.getByText('Sending now').waitFor();
+  await page
+    .getByRole('heading', { level: 2, name: /is on its way to/ })
+    .waitFor();
   await video.say(
     'kill -9. The webhook was sent, but nobody is left to save the answer.',
   );
@@ -139,7 +172,7 @@ try {
     .waitFor({ timeout: 120_000 });
   video.setSpeed(1);
   await video.say('Found. The result is unknown, so HookFlow sends it again.');
-  await page.getByText('accepted with 200').waitFor({ timeout: 20_000 });
+  await page.getByText('Accepted with 200').waitFor({ timeout: 20_000 });
   const copies = receiver.received
     .slice(before)
     .map(({ headers }) => headers['x-hookflow-event-id']);

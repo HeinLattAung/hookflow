@@ -54,11 +54,27 @@ A webhook service lets strangers tell a server which address to call. Someone wi
 
 Checking the URL when it is saved is not enough, because a host name can point somewhere else a second later. The worker looks the name up once, checks every address, and connects to exactly those. It does not follow redirects. [More on security](architecture/security.md).
 
+## A dashboard for someone in a hurry
+
+The reader is a developer who looks for a failure. The first version had tables, coloured labels and one chart that added everything up. It worked, but an outage was hard to see, and it looked like every other dashboard.
+
+The second version starts from one idea: **a webhook has a route.** It is tried, waits, is tried again, and arrives or does not. The same drawing appears small in a list, large on a delivery, and on one clock for all endpoints.
+
+![One delivery with three failed attempts and the fourth that arrived](media/delivery-light.png)
+
+- **Three directions first.** They were built as real screens with the same outage, before any change to the app. [Why this one won](decisions/0003-design-direction.md).
+- **The title answers the question.** "Nothing needs you" or "10 deliveries did not reach localhost:4999/warehouse", with the button that helps beside it.
+- **Blue only means delivered.** So buttons are dark, and colour never says something alone: there is always a shape or a word.
+- **The rules are written down.** [DESIGN.md](../DESIGN.md) says what belongs where, and one page of the app shows every part in every state.
+
+The price: the drawings are hand-made and have limits. With more than 60 late deliveries in an hour, a lane shows totals instead.
+
 ## Bugs that the tests found
 
 - **An open redirect.** The sign-in page accepted `/.//evil.test` as a path of its own site. The browser reads it as another site.
 - **Monitoring that failed when it was needed.** With Redis down, the metrics page waited forever. It now answers within 3 seconds and leaves out what it cannot read.
 - **Numbers that lied.** With the worker down, Grafana still showed PostgreSQL as "Up", its last known state. It now says "Unknown".
+- **Data out of reach.** Long payloads could not be scrolled with the keyboard in every browser. The accessibility test found it.
 
 To check the tests themselves, parts of the code were broken on purpose. Where no test noticed, a better one was written.
 
@@ -67,6 +83,7 @@ To check the tests themselves, parts of the code were broken on purpose. Where n
 - **Longer retries.** An outage of more than 13 to 19 minutes ends in dead letters. Large providers retry for days.
 - **Limits per endpoint.** Twenty endpoints that never answer can block a worker for up to 10 seconds.
 - **Cleanup.** Old events are never deleted yet.
+- **A new password.** Without email, nobody can reset a forgotten one.
 - **Production.** HookFlow has only run locally: no hosting, no real customers, and alerts notify nobody.
 
 Each page in [docs/architecture](architecture/overview.md) lists its own gaps.
