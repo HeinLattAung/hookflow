@@ -44,7 +44,7 @@ pnpm db:migrate  # creates the tables
 pnpm dev         # dashboard, API and worker
 ```
 
-Open http://localhost:3000, create an account and a project, and the dashboard shows how to send the first event. Or run `pnpm demo` in a second terminal: it sends a real webhook to a receiver on your computer, which fails once, so you also see a retry.
+Open http://localhost:3000, create an account and a project, and the dashboard shows how to send the first event. Or run `pnpm demo` in a second terminal: it sends a real webhook to a receiver on your computer, which fails once, so you also see a retry. `pnpm demo:seed` adds a demo account with sample data; its login is at the top of `tests/demo/seed.ts`.
 
 | Service       | Address                                           |
 | ------------- | ------------------------------------------------- |

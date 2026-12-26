@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "test:browser": "playwright test",
     "test:load": "node load/run.ts",
-    "demo:record": "node demo/record.ts"
+    "demo:record": "node demo/record.ts",
+    "demo:seed": "node demo/seed.ts"
   },
   "dependencies": {
     "@hookflow/database": "workspace:*",
