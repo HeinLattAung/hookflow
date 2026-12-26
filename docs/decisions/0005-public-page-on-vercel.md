@@ -1,6 +1,6 @@
 # 5. Only the public page is hosted
 
-Date: 2026-12-27. Status: prepared, not online yet.
+Date: 2026-12-27. Status: online at <https://hookflow-khaki.vercel.app>. Every push to `main` updates it.
 
 **The public page alone, on Vercel.** It shows the idea in a minute, needs no API and holds no data. The Hobby plan is free for personal projects. Instead of signing in, it leads to the recording and to GitHub.
 

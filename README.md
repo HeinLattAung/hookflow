@@ -4,6 +4,8 @@ A webhook delivery platform, similar in concept to Svix. Applications send event
 
 ![A receiver breaks and its webhook is replayed. Then the worker is killed in the middle of a delivery, and a new one finishes it.](docs/media/demo.gif)
 
+**[See the public page](https://hookflow-khaki.vercel.app)**. It is only the front page: the app itself runs on your own computer.
+
 The recording shows the real app ([as a video](docs/media/demo.mp4)). The [case study](docs/case-study.md) explains how it works in five minutes.
 
 ## Highlights
@@ -105,4 +107,4 @@ Start with the [architecture](docs/architecture/overview.md). It has a diagram a
 
 ## Limits
 
-This is a portfolio project. It runs locally and in CI, and has never run in production. There is no hosting, no email (so no password reset) and no cleanup of old data. Accessibility was checked with a program and the keyboard, not with a real screen reader. The [case study](docs/case-study.md#what-is-missing) and each architecture page list what is missing.
+This is a portfolio project. Only its public page is online. The app runs locally and in CI, and has never run in production. There is no email (so no password reset) and no cleanup of old data. Accessibility was checked with a program and the keyboard, not with a real screen reader. The [case study](docs/case-study.md#what-is-missing) and each architecture page list what is missing.

@@ -84,6 +84,6 @@ To check the tests themselves, parts of the code were broken on purpose. Where n
 - **Limits per endpoint.** Twenty endpoints that never answer can block a worker for up to 10 seconds.
 - **Cleanup.** Old events are never deleted yet.
 - **A new password.** Without email, nobody can reset a forgotten one.
-- **Production.** HookFlow has only run locally: no hosting, no real customers, and alerts notify nobody.
+- **Production.** The app has only run locally and in CI. Only its [public page](https://hookflow-khaki.vercel.app) is online. There are no real customers, and alerts notify nobody.
 
 Each page in [docs/architecture](architecture/overview.md) lists its own gaps.
