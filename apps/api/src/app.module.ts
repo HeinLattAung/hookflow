@@ -7,6 +7,7 @@ import { ApiKeysService } from './api-keys/api-keys.service.js';
 import { AuditController } from './audit/audit.controller.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { DeliveriesController } from './deliveries/deliveries.controller.js';
 import { EndpointsController } from './endpoints/endpoints.controller.js';
 import { EndpointsService } from './endpoints/endpoints.service.js';
 import { EventsController } from './events/events.controller.js';
@@ -35,6 +36,7 @@ import { ProjectsService } from './projects/projects.service.js';
     ApiKeysController,
     EndpointsController,
     EventsController,
+    DeliveriesController,
     AuditController,
   ],
   providers: [

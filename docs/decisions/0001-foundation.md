@@ -20,4 +20,4 @@ Date: 2026-12-26. Status: accepted.
 
 ## Outbox and idempotency are built by hand
 
-Nest 12 ships `@nestjs/outbox`, `@nestjs/idempotency` and `@nestjs/webhooks`. Step 4 built the outbox and idempotency by hand, because they are the core of this product and the tables were already designed around them. Decide on `@nestjs/webhooks` in step 5.
+Nest 12 ships `@nestjs/outbox`, `@nestjs/idempotency` and `@nestjs/webhooks`. Step 4 built the outbox and idempotency by hand, because they are the core of this product and the tables were already designed around them. Step 5 did the same for `@nestjs/webhooks`; see [delivery](../architecture/delivery.md#decisions).

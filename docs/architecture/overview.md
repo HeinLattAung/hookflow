@@ -1,6 +1,6 @@
 # Architecture
 
-This is the target design. The process layout, infrastructure, [database schema](database.md), [authentication](authentication.md) and [event ingestion](ingestion.md) exist today, up to the queue.
+This is the target design. The process layout, infrastructure, [database schema](database.md), [authentication](authentication.md), [event ingestion](ingestion.md) and [delivery](delivery.md) exist today. Retries, replay and the IP address checks do not.
 
 ```mermaid
 flowchart TD

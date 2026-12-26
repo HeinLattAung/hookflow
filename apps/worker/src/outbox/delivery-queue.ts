@@ -40,8 +40,15 @@ export class DeliveryQueue implements OnApplicationShutdown {
     });
     this.queue = new Queue(DELIVERY_QUEUE, {
       connection: this.redis,
-      // PostgreSQL is the history, so Redis keeps no finished jobs.
-      defaultJobOptions: { removeOnComplete: true, removeOnFail: true },
+      defaultJobOptions: {
+        // PostgreSQL is the history, so Redis keeps no finished jobs.
+        removeOnComplete: true,
+        removeOnFail: true,
+        // For our own failures, such as PostgreSQL being down: about 17 minutes.
+        // A webhook that fails is not a failed job.
+        attempts: 11,
+        backoff: { type: 'exponential', delay: 1000 },
+      },
     });
     this.queue.on('error', () => undefined); // already logged above
   }

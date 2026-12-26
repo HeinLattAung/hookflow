@@ -1,0 +1,83 @@
+import { once } from 'node:events';
+import http, { type IncomingMessage } from 'node:http';
+import https from 'node:https';
+
+const MAX_RESPONSE_BYTES = 4096;
+
+export type AttemptResult = { startedAt: Date; durationMs: number } & (
+  | { responseStatus: number; responseBody: string }
+  | { errorCode: 'timeout' | 'dns' | 'connection' }
+);
+
+/**
+ * Sends one POST request. It never throws for a problem on the receiver's side.
+ * Redirects are not followed, so a receiver cannot send us to another address.
+ *
+ * It uses node:http instead of fetch because step 7 has to check the IP address
+ * of each new connection. For the same reason connections are never reused.
+ */
+export async function sendWebhook(
+  url: string,
+  headers: Record<string, string>,
+  body: string,
+  timeoutMs: number,
+): Promise<AttemptResult> {
+  const startedAt = new Date();
+  const start = performance.now();
+  const timing = () => ({
+    startedAt,
+    durationMs: Math.round(performance.now() - start),
+  });
+
+  // One deadline for everything: DNS, connecting, sending and the answer.
+  const signal = AbortSignal.timeout(timeoutMs);
+  try {
+    const { request } = url.startsWith('https:') ? https : http;
+    const outgoing = request(url, {
+      method: 'POST',
+      agent: false,
+      headers: { ...headers, 'Content-Length': Buffer.byteLength(body) },
+      signal,
+    });
+    // A receiver may answer and hang up before it has read the whole body.
+    outgoing.on('error', () => undefined);
+    outgoing.end(body);
+    const [response] = (await once(outgoing, 'response')) as [IncomingMessage];
+    const responseBody = await readStart(response);
+    return {
+      ...timing(),
+      responseStatus: response.statusCode ?? 0,
+      responseBody,
+    };
+  } catch (error) {
+    return { ...timing(), errorCode: errorCode(error, signal) };
+  }
+}
+
+/** The status already decides the result, so a body that breaks off is fine. */
+async function readStart(response: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    for await (const chunk of response as AsyncIterable<Buffer>) {
+      chunks.push(chunk);
+      size += chunk.length;
+      if (size >= MAX_RESPONSE_BYTES) break; // also closes the connection
+    }
+  } catch {
+    // keep what arrived
+  }
+  const start = Buffer.concat(chunks).subarray(0, MAX_RESPONSE_BYTES);
+  // stream: true drops a character that was cut in half.
+  // PostgreSQL text cannot hold NUL.
+  return new TextDecoder().decode(start, { stream: true }).replaceAll('\0', '');
+}
+
+function errorCode(
+  error: unknown,
+  signal: AbortSignal,
+): 'timeout' | 'dns' | 'connection' {
+  const { code, syscall } = error as NodeJS.ErrnoException;
+  if (signal.aborted || code === 'ETIMEDOUT') return 'timeout';
+  return syscall === 'getaddrinfo' ? 'dns' : 'connection';
+}

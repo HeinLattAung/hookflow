@@ -2,7 +2,7 @@
 
 A webhook delivery platform, similar in concept to Svix. Applications send events to one API; HookFlow signs them, delivers them to every subscribed endpoint, and retries or replays the ones that fail.
 
-**Status: in progress.** Accounts, organizations, roles, projects, API keys, endpoints and event ingestion work through the API. Accepted events reach the queue, but nothing sends them yet. Delivery is step 5; see the [roadmap](docs/roadmap.md).
+**Status: in progress.** Accounts, organizations, roles, projects, API keys, endpoints and events work through the API, and the worker delivers signed webhooks. Failed deliveries are not retried yet, and private network addresses are not blocked, so do not run it publicly. See the [roadmap](docs/roadmap.md).
 
 ## Run it
 
@@ -24,6 +24,8 @@ pnpm dev         # dashboard, API and worker
 | API readiness | http://localhost:4000/health/ready |
 | API reference | http://localhost:4000/docs         |
 
+With `pnpm dev` running, `pnpm demo` sends a real webhook to a receiver on your computer and checks its signature.
+
 `pnpm check` runs formatting, lint, type checks, tests and builds. It needs PostgreSQL running, and tests in a temporary database. `pnpm infra:down` stops the containers and keeps their data.
 
 If port 5432 or 6379 is taken, change `POSTGRES_PORT` or `REDIS_PORT` in `.env`, and the matching URL.
@@ -41,4 +43,4 @@ If port 5432 or 6379 is taken, change `POSTGRES_PORT` or `REDIS_PORT` in `.env`,
 | `packages/shared`   | Constants shared between apps                 |
 | `packages/sdk`      | Node.js SDK (types only so far)               |
 
-Design: [architecture](docs/architecture/overview.md), [database](docs/architecture/database.md), [authentication](docs/architecture/authentication.md), [event ingestion](docs/architecture/ingestion.md) and [decisions](docs/decisions).
+Design: [architecture](docs/architecture/overview.md), [database](docs/architecture/database.md), [authentication](docs/architecture/authentication.md), [event ingestion](docs/architecture/ingestion.md), [delivery](docs/architecture/delivery.md) and [decisions](docs/decisions).

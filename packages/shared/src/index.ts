@@ -1,6 +1,7 @@
 export * from './event-types.js';
 export * from './queue.js';
 export * from './secret-box.js';
+export * from './signature.js';
 
 /** Headers sent with every webhook delivery. */
 export const WEBHOOK_HEADERS = {

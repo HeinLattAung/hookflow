@@ -12,6 +12,7 @@
     "infra:down": "docker compose down",
     "infra:logs": "docker compose logs -f",
     "dev": "turbo dev",
+    "demo": "node scripts/demo.mjs",
     "build": "turbo build",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",

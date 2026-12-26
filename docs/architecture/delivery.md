@@ -1,0 +1,83 @@
+# Delivery
+
+The worker takes jobs from the queue, sends each webhook once and saves the result.
+
+```mermaid
+sequenceDiagram
+  participant R as Redis (BullMQ)
+  participant W as Worker
+  participant P as PostgreSQL
+  participant E as Customer's endpoint
+  R->>W: job with a delivery ID
+  W->>P: claim: pending to processing, with a 60 second lease
+  W->>E: signed POST, 10 seconds at most
+  E-->>W: status and body
+  W->>P: save the attempt and the new status (one transaction)
+```
+
+## What is sent
+
+```http
+POST /webhooks
+Content-Type: application/json
+X-HookFlow-Event-Id: 01a2af...
+X-HookFlow-Event-Type: order.created
+X-HookFlow-Timestamp: 1798248044
+X-HookFlow-Signature: v1=811562...
+
+{"id":"01a2af...","eventType":"order.created","createdAt":"...","data":{...}}
+```
+
+`data` is the exact text the customer sent.
+
+## Signature
+
+`v1` is the hex HMAC-SHA256 of `timestamp.body`, with the whole signing secret (including `whsec_`) as the key. While a secret is being rotated, the header holds one signature per valid secret, separated by commas.
+
+A receiver should:
+
+1. Compute the signature over the raw body, before parsing it, and compare in constant time.
+2. Refuse timestamps more than 5 minutes off. The timestamp is signed, so an old request cannot be sent again later.
+3. Trust the body, not the event ID and type headers. Those two are not signed.
+4. Remember event IDs and ignore repeats. Delivery is at least once.
+5. Answer 2xx quickly and do slow work afterwards.
+
+[`scripts/demo.mjs`](../../scripts/demo.mjs) contains a working receiver.
+
+## Results
+
+| What happened                                  | Attempt records   | Delivery status |
+| ---------------------------------------------- | ----------------- | --------------- |
+| 2xx                                            | Status and body   | `succeeded`     |
+| Any other status, including redirects          | Status and body   | `dead`          |
+| No status within 10 seconds                    | `timeout`         | `dead`          |
+| Host name not found                            | `dns`             | `dead`          |
+| Connection refused or broken, or TLS failed    | `connection`      | `dead`          |
+| Endpoint or project deleted, endpoint disabled | Nothing, not sent | `canceled`      |
+
+**Every failure is final for now.** Step 6 adds retries.
+
+The status line decides the result. If the body then stalls, a 2xx still counts: the receiver has accepted the event. The first 4 KB of the body are kept for debugging.
+
+`GET /v1/projects/:projectId/deliveries/:deliveryId` shows a delivery and its attempts.
+
+## Duplicates and crashes
+
+- **Duplicate jobs:** the claim is one conditional update, so only one worker gets the delivery.
+- **A worker that stalls and wakes up late:** its result is saved only if its attempt number is still the current one.
+- **PostgreSQL is down:** the job fails and BullMQ tries it again for about 17 minutes. Nothing was sent yet.
+- **Normal shutdown:** the worker finishes its current attempts first.
+- **The worker is killed:** its deliveries stay `processing`. Step 6 adds the sweep that sends them again.
+
+## Decisions
+
+**Built by hand, not `@nestjs/webhooks`.** That module does signing, fan-out, retries and SSRF protection. It is a good choice for an app that needs webhooks, but here they are the product.
+
+**`node:http`, not `fetch`.** Step 7 must check the IP address of each new connection, which `fetch` allows only with an extra package. Connections are not reused for the same reason, at the cost of a new TLS handshake per webhook.
+
+**Own header names.** The [Standard Webhooks](https://www.standardwebhooks.com) convention would let receivers use existing libraries. HookFlow keeps the headers from its original plan; step 8 adds an SDK that verifies them.
+
+## Known gaps
+
+- **Private addresses are not blocked.** The worker will call `localhost` and internal services, and the API then shows their answers. Do not run it publicly before step 7.
+- **Slow endpoints can delay others.** A worker makes 20 attempts at once. Twenty endpoints that never answer block it for up to 10 seconds. Running more workers helps; limits per endpoint do not exist yet.

@@ -3,6 +3,8 @@ import { parseWorkerEnv } from '@hookflow/config';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaService } from './database/prisma.service.js';
+import { DeliveryService } from './delivery/delivery.service.js';
+import { DeliveryWorker } from './delivery/delivery-worker.js';
 import { DeliveryQueue } from './outbox/delivery-queue.js';
 import { OutboxPublisher } from './outbox/outbox-publisher.js';
 
@@ -14,6 +16,12 @@ import { OutboxPublisher } from './outbox/outbox-publisher.js';
       validate: parseWorkerEnv,
     }),
   ],
-  providers: [PrismaService, DeliveryQueue, OutboxPublisher],
+  providers: [
+    PrismaService,
+    DeliveryQueue,
+    OutboxPublisher,
+    DeliveryService,
+    DeliveryWorker,
+  ],
 })
 export class AppModule {}

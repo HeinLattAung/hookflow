@@ -262,6 +262,37 @@ describe('endpoints and events (e2e)', () => {
     });
   });
 
+  it('shows a delivery with its attempts, only in its own project', async () => {
+    await createEndpoint();
+    const eventId = idOf(await send(event()).expect(202));
+    const { id } = await prisma.eventDelivery.findFirstOrThrow({
+      where: { projectId, eventId },
+    });
+    await prisma.deliveryAttempt.create({
+      data: {
+        projectId,
+        deliveryId: id,
+        attemptNumber: 1,
+        startedAt: new Date(),
+        durationMs: 12,
+        errorCode: 'timeout',
+      },
+    });
+    const { body } = await owner
+      .call('get', `/v1/projects/${projectId}/deliveries/${id}`)
+      .expect(200);
+    expect(body).toMatchObject({
+      id,
+      eventId,
+      status: 'pending',
+      attempts: [{ attemptNumber: 1, durationMs: 12, errorCode: 'timeout' }],
+    });
+    const other = await owner.createProject(organizationId, `d-${projects}`);
+    await owner
+      .call('get', `/v1/projects/${other}/deliveries/${id}`)
+      .expect(404);
+  });
+
   describe('idempotency', () => {
     const headers = { 'Idempotency-Key': 'order-1' };
 

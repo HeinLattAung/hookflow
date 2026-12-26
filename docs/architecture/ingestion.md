@@ -47,7 +47,7 @@ PostgreSQL cannot process some valid JSON: `\u0000`, half of a surrogate pair, a
 It runs in the worker process, and any number of workers can run it at once. `FOR UPDATE SKIP LOCKED` gives each one different rows.
 
 - **Redis is down:** rows wait in PostgreSQL and are published when it returns.
-- **The worker dies after adding jobs but before marking the rows:** the rows are published again. The job ID comes from the outbox row, so BullMQ ignores the duplicate while it still holds the first job. If that job already finished, the worker's claim in step 5 must reject the duplicate.
+- **The worker dies after adding jobs but before marking the rows:** the rows are published again. The job ID comes from the outbox row, so BullMQ ignores the duplicate while it still holds the first job. If that job already finished, the [worker's claim](delivery.md#duplicates-and-crashes) rejects the duplicate.
 
 Polling adds up to half a second before the first attempt. PostgreSQL's `LISTEN/NOTIFY` would remove it, but still needs polling as a fallback, so it is not worth it yet.
 
@@ -57,7 +57,6 @@ Creating an endpoint returns its signing secret once. It is stored encrypted wit
 
 ## Known gaps
 
-- **Jobs wait in the queue.** Step 5 adds the code that sends them.
 - **Redis losing a published job leaves its delivery pending.** Step 6 adds the sweep that finds it.
 - **Endpoint URLs may point to private networks.** Step 7 blocks this. It must be done before the worker runs anywhere public.
 - **A lost signing secret cannot be replaced** without creating a new endpoint, until step 7 adds rotation.

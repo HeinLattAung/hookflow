@@ -6,7 +6,7 @@ One step at a time: design, build, test, report the remaining risks, get approva
 - [x] 2. Database: Prisma, ERD, schema, migrations, indexes, multi-tenancy
 - [x] 3. Authentication: JWT, refresh tokens, organizations, RBAC, API keys
 - [x] 4. Event ingestion: event API, idempotency, transactional outbox
-- [ ] 5. Delivery: BullMQ workers, HMAC signatures, HTTP delivery
+- [x] 5. Delivery: BullMQ workers, HMAC signatures, HTTP delivery
 - [ ] 6. Reliability: retries with backoff and jitter, dead letters, replay, crash recovery
 - [ ] 7. Security: SSRF protection, rate limiting, secret encryption and rotation
 - [ ] 8. Dashboard and SDK: analytics, event explorer, delivery logs, Node.js SDK

@@ -6,6 +6,8 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['test/**/*.integration-spec.ts'],
+    // The files share one database and one Redis queue.
+    fileParallelism: false,
     globalSetup: './test/global-setup.ts',
   },
 });
