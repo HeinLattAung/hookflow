@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { createServer, get } from 'node:http';
+import { type ClientRequest, createServer, get } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -49,15 +49,19 @@ describe('metrics (e2e)', () => {
 
   it('measures seconds, and marks clients that hang up', async () => {
     const metrics = new MetricsService();
+    // Hangs up 100 ms after the request arrived. Counted from the client's
+    // start, a slow connection would make the measured time shorter.
     const server = createServer((req, res) =>
-      metrics.measure(req as never, res as never, () => undefined),
+      metrics.measure(req as never, res as never, () => {
+        setTimeout(() => client.destroy(), 100);
+      }),
     ).listen(0, '127.0.0.1');
+    let client: ClientRequest;
     try {
       await once(server, 'listening');
       const { port } = server.address() as AddressInfo;
-      const client = get({ host: '127.0.0.1', port });
+      client = get({ host: '127.0.0.1', port });
       client.once('error', () => undefined);
-      setTimeout(() => client.destroy(), 100);
       await vi.waitFor(async () => {
         const text = await metrics.registry.metrics();
         const sum = /_sum\{.*status="aborted"\} (\S+)/.exec(text)?.[1];
