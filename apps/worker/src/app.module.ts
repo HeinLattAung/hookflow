@@ -7,6 +7,8 @@ import { DeliveryService } from './delivery/delivery.service.js';
 import { DeliveryWorker } from './delivery/delivery-worker.js';
 import { DeliveryQueue } from './outbox/delivery-queue.js';
 import { OutboxPublisher } from './outbox/outbox-publisher.js';
+import { RecoveryService } from './recovery/recovery.service.js';
+import { ReplayService } from './replay/replay.service.js';
 
 @Module({
   imports: [
@@ -22,6 +24,8 @@ import { OutboxPublisher } from './outbox/outbox-publisher.js';
     OutboxPublisher,
     DeliveryService,
     DeliveryWorker,
+    RecoveryService,
+    ReplayService,
   ],
 })
 export class AppModule {}

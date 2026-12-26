@@ -7,27 +7,24 @@ import {
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { DELIVERY_QUEUE, sealSecret } from '@hookflow/shared';
+import { DELIVERY_QUEUE } from '@hookflow/shared';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
-import { inject } from 'vitest';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { DeliveryService } from '../src/delivery/delivery.service.js';
 import { DeliveryWorker } from '../src/delivery/delivery-worker.js';
 import { DeliveryQueue } from '../src/outbox/delivery-queue.js';
 import { OutboxPublisher } from '../src/outbox/outbox-publisher.js';
-
-const redisUrl = new URL(inject('redisUrl'));
-redisUrl.pathname = '/15';
-const encryptionKey = randomBytes(32);
-const env = {
-  DATABASE_URL: inject('databaseUrl'),
-  REDIS_URL: redisUrl.href,
-  ENCRYPTION_KEY: encryptionKey.toString('base64'),
-};
-const config = new ConfigService<never, true>(env);
+import {
+  addSecret,
+  aMomentAgo,
+  config,
+  createEndpoint,
+  env,
+  redisUrl,
+} from './fixtures.js';
 
 describe('delivery', () => {
   const prisma = new PrismaService(config);
@@ -73,18 +70,9 @@ describe('delivery', () => {
   async function createDelivery({
     url = `${receiverUrl}/hook`,
     data = '{}',
-    nextAttemptAt = new Date(),
+    nextAttemptAt = aMomentAgo(),
   } = {}) {
-    const organization = await prisma.organization.create({
-      data: { name: 'Test', slug: randomUUID() },
-    });
-    const { id: projectId } = await prisma.project.create({
-      data: { organizationId: organization.id, name: 'Test', slug: 'test' },
-    });
-    const { id: endpointId } = await prisma.endpoint.create({
-      data: { projectId, url, subscribedEvents: ['*'] },
-    });
-    const secret = await addSecret(projectId, endpointId);
+    const { projectId, endpointId, secret } = await createEndpoint(prisma, url);
     const eventId = randomUUID();
     await prisma.$executeRaw`
       INSERT INTO events (project_id, id, event_type, payload)
@@ -96,28 +84,10 @@ describe('delivery', () => {
     return { job, projectId, endpointId, eventId, secret };
   }
 
-  async function addSecret(
-    projectId: string,
-    endpointId: string,
-    expiresAt?: Date,
-  ) {
-    const secret = `whsec_${randomUUID()}`;
-    await prisma.endpointSecret.create({
-      data: {
-        projectId,
-        endpointId,
-        expiresAt,
-        keyVersion: 1,
-        ...sealSecret(secret, encryptionKey, endpointId),
-      },
-    });
-    return secret;
-  }
-
   const read = ({ projectId, deliveryId }: Delivery['job']) =>
     prisma.eventDelivery.findUniqueOrThrow({
       where: { projectId_id: { projectId, id: deliveryId } },
-      include: { attempts: true },
+      include: { attempts: true, outboxEvents: true },
     });
   type Delivery = Awaited<ReturnType<typeof createDelivery>>;
 
@@ -165,11 +135,12 @@ describe('delivery', () => {
   it('signs with the old secret too until it expires', async () => {
     const { job, projectId, endpointId, secret } = await createDelivery();
     const old = await addSecret(
+      prisma,
       projectId,
       endpointId,
       new Date(Date.now() + 60_000),
     );
-    const expired = await addSecret(projectId, endpointId, new Date());
+    const expired = await addSecret(prisma, projectId, endpointId, new Date());
     await service.deliver(job);
 
     const { headers, body } = received[0]!;
@@ -181,7 +152,7 @@ describe('delivery', () => {
     expect(sent).not.toContain(signature(expired, timestamp, body));
   });
 
-  it.each([302, 404, 500])('treats %i as a failure', async (status) => {
+  it.each([302, 404])('does not retry after %i', async (status) => {
     answer = (_, response) =>
       response.writeHead(status, { Location: '/elsewhere' }).end('no');
     const { job } = await createDelivery();
@@ -193,13 +164,60 @@ describe('delivery', () => {
     });
   });
 
+  it('retries on schedule, five times at most, then gives up', async () => {
+    answer = (_, response) => response.writeHead(500).end();
+    const { job } = await createDelivery();
+    for (const [index, seconds] of [5, 30, 120, 600].entries()) {
+      const before = Date.now();
+      await service.deliver(job);
+      const { status, nextAttemptAt, outboxEvents, finishedAt } =
+        await read(job);
+      expect(status).toBe('pending');
+      expect(finishedAt).toBeNull();
+      const wait = (nextAttemptAt!.getTime() - before) / 1000;
+      expect(wait).toBeGreaterThanOrEqual(seconds);
+      expect(wait).toBeLessThan(seconds * 1.5 + 2);
+      // The job is published at the moment the delivery is due, not before.
+      expect(outboxEvents).toHaveLength(index + 1);
+      expect(outboxEvents.at(-1)).toMatchObject({
+        availableAt: nextAttemptAt,
+        publishedAt: null,
+      });
+
+      await service.deliver(job); // too early, so nothing happens
+      expect(received).toHaveLength(index + 1);
+      await prisma.eventDelivery.updateMany({
+        where: { id: job.deliveryId },
+        data: { nextAttemptAt: aMomentAgo() },
+      });
+    }
+    await service.deliver(job);
+    const delivery = await read(job);
+    expect(delivery).toMatchObject({ status: 'dead', attemptCount: 5 });
+    expect(delivery.attempts).toHaveLength(5);
+    expect(delivery.outboxEvents).toHaveLength(4);
+    // Every attempt sends the same event, so receivers can ignore repeats.
+    expect(new Set(received.map(({ body }) => body)).size).toBe(1);
+  });
+
+  it('waits as long as the receiver asks', async () => {
+    answer = (_, response) =>
+      response.writeHead(429, { 'Retry-After': '900' }).end();
+    const { job } = await createDelivery();
+    await service.deliver(job);
+    const { nextAttemptAt } = await read(job);
+    const wait = (nextAttemptAt!.getTime() - Date.now()) / 1000;
+    expect(wait).toBeGreaterThan(890);
+    expect(wait).toBeLessThan(905);
+  });
+
   it('gives up on a receiver that does not answer', async () => {
     answer = () => undefined;
     const { job } = await createDelivery();
     await service.deliver(job, 200);
     const delivery = await read(job);
     expect(delivery).toMatchObject({
-      status: 'dead',
+      status: 'pending',
       attempts: [{ responseStatus: null, errorCode: 'timeout' }],
     });
     expect(delivery.attempts[0]?.durationMs).toBeLessThan(1000);
@@ -223,7 +241,7 @@ describe('delivery', () => {
     const { job } = await createDelivery({ url: url() });
     await service.deliver(job);
     expect(await read(job)).toMatchObject({
-      status: 'dead',
+      status: 'pending',
       attempts: [{ responseStatus: null, errorCode }],
     });
   });
@@ -340,7 +358,9 @@ describe('delivery', () => {
       answer = (_, response) =>
         void sleep(300).then(() => response.end('slow'));
       const { job } = await createDelivery();
-      await prisma.outboxEvent.create({ data: job });
+      await prisma.outboxEvent.create({
+        data: { ...job, availableAt: aMomentAgo() },
+      });
       // As if PostgreSQL were down for the first try.
       vi.spyOn(service, 'deliver').mockRejectedValueOnce(new Error('down'));
       const log = vi

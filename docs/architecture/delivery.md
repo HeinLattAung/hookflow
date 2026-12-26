@@ -1,6 +1,6 @@
 # Delivery
 
-The worker takes jobs from the queue, sends each webhook once and saves the result.
+The worker takes jobs from the queue, sends each webhook and saves the result.
 
 ```mermaid
 sequenceDiagram
@@ -46,16 +46,17 @@ A receiver should:
 
 ## Results
 
-| What happened                                  | Attempt records   | Delivery status |
-| ---------------------------------------------- | ----------------- | --------------- |
-| 2xx                                            | Status and body   | `succeeded`     |
-| Any other status, including redirects          | Status and body   | `dead`          |
-| No status within 10 seconds                    | `timeout`         | `dead`          |
-| Host name not found                            | `dns`             | `dead`          |
-| Connection refused or broken, or TLS failed    | `connection`      | `dead`          |
-| Endpoint or project deleted, endpoint disabled | Nothing, not sent | `canceled`      |
+| What happened                                  | Attempt records   | Delivery status        |
+| ---------------------------------------------- | ----------------- | ---------------------- |
+| 2xx                                            | Status and body   | `succeeded`            |
+| 408, 429 or 5xx                                | Status and body   | `pending`, then `dead` |
+| Any other status, including redirects          | Status and body   | `dead`                 |
+| No status within 10 seconds                    | `timeout`         | `pending`, then `dead` |
+| Host name not found                            | `dns`             | `pending`, then `dead` |
+| Connection refused or broken, or TLS failed    | `connection`      | `pending`, then `dead` |
+| Endpoint or project deleted, endpoint disabled | Nothing, not sent | `canceled`             |
 
-**Every failure is final for now.** Step 6 adds retries.
+A temporary failure is retried up to four times; see [reliability](reliability.md).
 
 The status line decides the result. If the body then stalls, a 2xx still counts: the receiver has accepted the event. The first 4 KB of the body are kept for debugging.
 
@@ -67,7 +68,7 @@ The status line decides the result. If the body then stalls, a 2xx still counts:
 - **A worker that stalls and wakes up late:** its result is saved only if its attempt number is still the current one.
 - **PostgreSQL is down:** the job fails and BullMQ tries it again for about 17 minutes. Nothing was sent yet.
 - **Normal shutdown:** the worker finishes its current attempts first.
-- **The worker is killed:** its deliveries stay `processing`. Step 6 adds the sweep that sends them again.
+- **The worker is killed:** another worker finds its deliveries and [sends them again](reliability.md#crash-recovery).
 
 ## Decisions
 

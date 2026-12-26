@@ -4,9 +4,9 @@ import https from 'node:https';
 
 const MAX_RESPONSE_BYTES = 4096;
 
-export type AttemptResult = { startedAt: Date; durationMs: number } & (
-  | { responseStatus: number; responseBody: string }
-  | { errorCode: 'timeout' | 'dns' | 'connection' }
+export type AttemptResult = { startedAt: Date; durationMs?: number } & (
+  | { responseStatus: number; responseBody: string; retryAfter?: string }
+  | { errorCode: 'timeout' | 'dns' | 'connection' | 'worker_lost' }
 );
 
 /**
@@ -48,6 +48,7 @@ export async function sendWebhook(
       ...timing(),
       responseStatus: response.statusCode ?? 0,
       responseBody,
+      retryAfter: response.headers['retry-after'],
     };
   } catch (error) {
     return { ...timing(), errorCode: errorCode(error, signal) };

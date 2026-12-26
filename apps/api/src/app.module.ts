@@ -8,6 +8,7 @@ import { AuditController } from './audit/audit.controller.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { DeliveriesController } from './deliveries/deliveries.controller.js';
+import { DeliveriesService } from './deliveries/deliveries.service.js';
 import { EndpointsController } from './endpoints/endpoints.controller.js';
 import { EndpointsService } from './endpoints/endpoints.service.js';
 import { EventsController } from './events/events.controller.js';
@@ -18,6 +19,8 @@ import { OrganizationsController } from './organizations/organizations.controlle
 import { OrganizationsService } from './organizations/organizations.service.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectsService } from './projects/projects.service.js';
+import { ReplaysController } from './replays/replays.controller.js';
+import { ReplaysService } from './replays/replays.service.js';
 
 @Module({
   imports: [
@@ -37,6 +40,7 @@ import { ProjectsService } from './projects/projects.service.js';
     EndpointsController,
     EventsController,
     DeliveriesController,
+    ReplaysController,
     AuditController,
   ],
   providers: [
@@ -46,6 +50,8 @@ import { ProjectsService } from './projects/projects.service.js';
     ApiKeysService,
     EndpointsService,
     EventsService,
+    DeliveriesService,
+    ReplaysService,
   ],
 })
 export class AppModule {}

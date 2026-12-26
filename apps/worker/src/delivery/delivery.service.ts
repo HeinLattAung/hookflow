@@ -1,4 +1,5 @@
 import type { WorkerEnv } from '@hookflow/config';
+import type { Prisma } from '@hookflow/database';
 import {
   type DeliveryJob,
   openSecret,
@@ -8,11 +9,12 @@ import {
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../database/prisma.service.js';
+import { isSuccess, retryDelayMs } from './retry-policy.js';
 import { type AttemptResult, sendWebhook } from './send-webhook.js';
 
 const TIMEOUT_MS = 10_000;
 /** Must outlast the request and saving its result. */
-const LEASE_SECONDS = 60;
+export const LEASE_SECONDS = 60;
 
 interface ClaimedRow {
   status: 'processing' | 'canceled';
@@ -44,8 +46,8 @@ export class DeliveryService {
   }
 
   /**
-   * Makes one attempt. A crash after sending but before saving leaves the
-   * delivery "processing", so the receiver may get the event a second time.
+   * Makes one attempt. After a crash between sending and saving, the recovery
+   * sweep tries again, so the receiver may get the event a second time.
    */
   async deliver(job: DeliveryJob, timeoutMs = TIMEOUT_MS): Promise<void> {
     const claim = await this.claim(job);
@@ -70,7 +72,14 @@ export class DeliveryService {
       body,
       timeoutMs,
     );
-    await this.record(job, claim.attemptNumber, result);
+    const saved = await this.prisma.$transaction((tx) =>
+      this.record(tx, job, claim.attemptNumber, result),
+    );
+    if (!saved) {
+      this.logger.warn(
+        `Delivery ${job.deliveryId}: attempt ${claim.attemptNumber} finished too late, its result was dropped`,
+      );
+    }
   }
 
   /**
@@ -120,45 +129,62 @@ export class DeliveryService {
   }
 
   /**
-   * Saves the attempt and its result together. The attempt number must still be
-   * the claimed one, so a worker that stalled cannot overwrite a newer attempt.
+   * Saves the attempt and what happens next: done, another attempt later, or
+   * dead. The attempt number must still be the claimed one, so a worker that
+   * stalled cannot overwrite a newer attempt. Returns false if it was too late.
    */
-  private async record(
+  async record(
+    tx: Prisma.TransactionClient,
     { projectId, deliveryId }: DeliveryJob,
     attemptNumber: number,
     result: AttemptResult,
-  ): Promise<void> {
-    const succeeded =
-      'responseStatus' in result &&
-      result.responseStatus >= 200 &&
-      result.responseStatus < 300;
+  ): Promise<boolean> {
+    const delay = retryDelayMs(attemptNumber, result);
+    const now = Date.now();
+    const next =
+      isSuccess(result) || delay === null
+        ? {
+            status: isSuccess(result)
+              ? ('succeeded' as const)
+              : ('dead' as const),
+            finishedAt: new Date(now),
+          }
+        : { status: 'pending' as const, nextAttemptAt: new Date(now + delay) };
 
-    const saved = await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.eventDelivery.updateMany({
-        where: {
-          projectId,
-          id: deliveryId,
-          status: 'processing',
-          attemptCount: attemptNumber,
-        },
-        data: {
-          // Every failure is final until step 6 adds retries.
-          status: succeeded ? 'succeeded' : 'dead',
-          lockedUntil: null,
-          finishedAt: new Date(),
-        },
-      });
-      if (count === 0) return false;
-      await tx.deliveryAttempt.create({
-        data: { projectId, deliveryId, attemptNumber, ...result },
-      });
-      return true;
+    const { count } = await tx.eventDelivery.updateMany({
+      where: {
+        projectId,
+        id: deliveryId,
+        status: 'processing',
+        attemptCount: attemptNumber,
+      },
+      data: { ...next, lockedUntil: null },
     });
-    if (!saved) {
-      this.logger.warn(
-        `Delivery ${deliveryId}: attempt ${attemptNumber} finished too late, its result was dropped`,
-      );
+    if (count === 0) return false;
+
+    const { startedAt, durationMs } = result;
+    await tx.deliveryAttempt.create({
+      data: {
+        projectId,
+        deliveryId,
+        attemptNumber,
+        startedAt,
+        durationMs,
+        ...('errorCode' in result
+          ? { errorCode: result.errorCode }
+          : {
+              responseStatus: result.responseStatus,
+              responseBody: result.responseBody,
+            }),
+      },
+    });
+    // The retry waits in PostgreSQL, not in Redis, so Redis cannot lose it.
+    if (next.status === 'pending') {
+      await tx.outboxEvent.create({
+        data: { projectId, deliveryId, availableAt: next.nextAttemptAt },
+      });
     }
+    return true;
   }
 }
 

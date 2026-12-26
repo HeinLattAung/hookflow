@@ -1,4 +1,5 @@
-// Sends one real webhook to a receiver on this computer and checks its signature.
+// Sends one real webhook to a receiver on this computer. The receiver fails the
+// first time, so you also see the retry. It checks the signature like a real one.
 // Needs the API and the worker: pnpm dev. Each run leaves a demo account behind.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
@@ -39,6 +40,7 @@ function isAuthentic(secret, headers, body) {
 }
 
 let secret;
+let requests = 0;
 let webhookArrived;
 const webhook = new Promise((resolve) => (webhookArrived = resolve));
 const receiver = createServer(async (request, response) => {
@@ -46,6 +48,12 @@ const receiver = createServer(async (request, response) => {
   for await (const chunk of request) chunks.push(chunk);
   const body = Buffer.concat(chunks).toString();
   const authentic = isAuthentic(secret, request.headers, body);
+  if (++requests === 1) {
+    console.log(
+      '3. First attempt: the receiver answers 503. Retry in 5 to 8 s...',
+    );
+    return response.writeHead(503).end('busy');
+  }
   response.writeHead(authentic ? 200 : 401).end(authentic ? 'thanks' : 'no');
   webhookArrived({ headers: request.headers, body, authentic });
 });
@@ -88,17 +96,17 @@ try {
   });
   console.log(`2. Event accepted:      ${eventId}`);
 
-  const timeout = sleep(15_000, null, { ref: false });
+  const timeout = sleep(20_000, null, { ref: false });
   const result = await Promise.race([webhook, timeout]);
   if (!result)
-    throw new Error('No webhook after 15 seconds. Is the worker up?');
+    throw new Error('No webhook after 20 seconds. Is the worker up?');
   const ms = Math.round(performance.now() - started);
-  console.log(`3. Webhook received after ${ms} ms:\n`);
+  console.log(`4. Webhook received after ${ms} ms:\n`);
   for (const [name, value] of Object.entries(result.headers)) {
     if (name.startsWith('x-hookflow')) console.log(`   ${name}: ${value}`);
   }
   console.log(`\n   ${result.body}\n`);
-  console.log(`4. Signature: ${result.authentic ? 'valid' : 'INVALID'}`);
+  console.log(`5. Signature: ${result.authentic ? 'valid' : 'INVALID'}`);
 
   const event = await call('GET', `${path}/events/${eventId}`, accessToken);
   const deliveryPath = `${path}/deliveries/${event.deliveries[0].id}`;
@@ -108,7 +116,7 @@ try {
     if (delivery.finishedAt) break;
     await sleep(100);
   }
-  console.log(`5. HookFlow recorded: ${delivery.status}`, delivery.attempts);
+  console.log(`6. HookFlow recorded: ${delivery.status}`, delivery.attempts);
   if (!result.authentic || delivery.status !== 'succeeded')
     process.exitCode = 1;
 } catch (error) {

@@ -57,7 +57,6 @@ Creating an endpoint returns its signing secret once. It is stored encrypted wit
 
 ## Known gaps
 
-- **Redis losing a published job leaves its delivery pending.** Step 6 adds the sweep that finds it.
 - **Endpoint URLs may point to private networks.** Step 7 blocks this. It must be done before the worker runs anywhere public.
 - **A lost signing secret cannot be replaced** without creating a new endpoint, until step 7 adds rotation.
 - **Published outbox rows and expired idempotency keys are not deleted yet.**

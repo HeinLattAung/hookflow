@@ -1,6 +1,6 @@
 # Architecture
 
-This is the target design. The process layout, infrastructure, [database schema](database.md), [authentication](authentication.md), [event ingestion](ingestion.md) and [delivery](delivery.md) exist today. Retries, replay and the IP address checks do not.
+This is the target design. The process layout, infrastructure, [database schema](database.md), [authentication](authentication.md), [event ingestion](ingestion.md) and [delivery](delivery.md) with [retries, replay and crash recovery](reliability.md) exist today. The IP address checks do not.
 
 ```mermaid
 flowchart TD
@@ -11,7 +11,7 @@ flowchart TD
   redis --> worker[Delivery workers]
   worker -->|signed HTTP POST| endpoint[Customer endpoint]
   worker -->|attempt result| pg
-  worker -->|retryable failure| redis
+  worker -->|retryable failure: delayed outbox row| pg
   worker -->|attempts exhausted| dlq[Dead letter state in PostgreSQL]
   dlq -->|manual replay| pg
 ```

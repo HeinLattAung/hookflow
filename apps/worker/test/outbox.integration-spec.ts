@@ -1,20 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { DELIVERY_QUEUE } from '@hookflow/shared';
-import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
-import { inject } from 'vitest';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { DeliveryQueue, type OutboxRow } from '../src/outbox/delivery-queue.js';
 import { OutboxPublisher } from '../src/outbox/outbox-publisher.js';
-
-// Database 15, so tests never touch the jobs of a running worker.
-const redisUrl = new URL(inject('redisUrl'));
-redisUrl.pathname = '/15';
-const config = new ConfigService<never, true>({
-  DATABASE_URL: inject('databaseUrl'),
-  REDIS_URL: redisUrl.href,
-});
+import { aMomentAgo, config, createEndpoint, redisUrl } from './fixtures.js';
 
 describe('outbox publishing', () => {
   const prisma = new PrismaService(config);
@@ -27,15 +18,10 @@ describe('outbox publishing', () => {
   let endpointId: string;
 
   beforeAll(async () => {
-    const organization = await prisma.organization.create({
-      data: { name: 'Test', slug: randomUUID() },
-    });
-    ({ id: projectId } = await prisma.project.create({
-      data: { organizationId: organization.id, name: 'Test', slug: 'test' },
-    }));
-    ({ id: endpointId } = await prisma.endpoint.create({
-      data: { projectId, url: 'https://example.com', subscribedEvents: ['*'] },
-    }));
+    ({ projectId, endpointId } = await createEndpoint(
+      prisma,
+      'https://example.com',
+    ));
     await vi.waitFor(() => expect(deliveryQueue.isReady).toBe(true));
   });
 
@@ -51,7 +37,7 @@ describe('outbox publishing', () => {
     await prisma.onApplicationShutdown();
   });
 
-  async function addToOutbox(count: number, availableAt = new Date()) {
+  async function addToOutbox(count: number, availableAt = aMomentAgo()) {
     const events = Array.from({ length: count }, () => ({
       projectId,
       id: randomUUID(),

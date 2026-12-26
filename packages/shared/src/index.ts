@@ -1,5 +1,6 @@
 export * from './event-types.js';
 export * from './queue.js';
+export * from './replay.js';
 export * from './secret-box.js';
 export * from './signature.js';
 

@@ -1,39 +1,26 @@
-import { setTimeout as sleep } from 'node:timers/promises';
-import {
-  type BeforeApplicationShutdown,
-  Injectable,
-  Logger,
-  type OnApplicationBootstrap,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { BackgroundLoop } from '../common/background-loop.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { DeliveryQueue, type OutboxRow } from './delivery-queue.js';
 
 const BATCH_SIZE = 100;
 const IDLE_MS = 500;
-const ERROR_MS = 2000;
 
 /** Moves due outbox rows from PostgreSQL to the queue. Any number can run at once. */
 @Injectable()
-export class OutboxPublisher
-  implements OnApplicationBootstrap, BeforeApplicationShutdown
-{
-  private readonly logger = new Logger(OutboxPublisher.name);
-  private readonly stop = new AbortController();
-  private loop = Promise.resolve();
-
+export class OutboxPublisher extends BackgroundLoop {
   constructor(
     private readonly prisma: PrismaService,
     private readonly queue: DeliveryQueue,
-  ) {}
-
-  onApplicationBootstrap(): void {
-    this.loop = this.run();
+  ) {
+    super();
   }
 
-  /** Finishes the current batch before the connections close. */
-  async beforeApplicationShutdown(): Promise<void> {
-    this.stop.abort();
-    await this.loop;
+  protected async runOnce(): Promise<number> {
+    // While Redis is down, rows simply wait in PostgreSQL.
+    if (!this.queue.isReady) return IDLE_MS;
+    // After a full batch, more rows are probably waiting.
+    return (await this.publishBatch()) === BATCH_SIZE ? 0 : IDLE_MS;
   }
 
   /**
@@ -62,22 +49,5 @@ export class OutboxPublisher
       },
       { timeout: 15_000 }, // longer than the queue's own timeout
     );
-  }
-
-  private async run(): Promise<void> {
-    const { signal } = this.stop;
-    while (!signal.aborted) {
-      let delay = IDLE_MS;
-      try {
-        // While Redis is down, rows simply wait in PostgreSQL.
-        if (this.queue.isReady && (await this.publishBatch()) === BATCH_SIZE) {
-          delay = 0; // more rows are probably waiting
-        }
-      } catch (error) {
-        this.logger.error('Could not publish the outbox, will retry', error);
-        delay = ERROR_MS;
-      }
-      await sleep(delay, undefined, { signal }).catch(() => undefined);
-    }
   }
 }
