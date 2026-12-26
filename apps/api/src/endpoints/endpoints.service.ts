@@ -90,10 +90,21 @@ export class EndpointsService {
     });
   }
 
+  /** With the dates of the signing secrets that are valid now, newest first. */
   async get(projectId: string, id: string) {
     const endpoint = await this.prisma.endpoint.findUnique({
       where: { projectId_id: { projectId, id }, deletedAt: null },
-      select: publicFields,
+      select: {
+        ...publicFields,
+        // Only dates, so that someone who rotates sees until when both work.
+        secrets: {
+          where: {
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+          },
+          select: { createdAt: true, expiresAt: true },
+          orderBy: { id: 'desc' },
+        },
+      },
     });
     if (!endpoint) throw new NotFoundException();
     return endpoint;

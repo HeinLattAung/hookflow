@@ -317,6 +317,54 @@ describe('organizations and roles (e2e)', () => {
       expect(entries.every((e) => e.actorUserId === user.id)).toBe(true);
     });
 
+    it('names people and things, also after they are gone', async () => {
+      const [boss, friend] = await Promise.all([
+        TestUser.register(app),
+        TestUser.register(app),
+      ]);
+      const organization = await boss.createOrganization();
+      const project = await boss.createProject(organization);
+      const members = `/v1/organizations/${organization}/members`;
+      await boss
+        .call('post', members, { email: friend.email, role: 'viewer' })
+        .expect(201);
+      await boss.call('delete', `${members}/${friend.id}`).expect(204);
+      const keys = `/v1/projects/${project}/api-keys`;
+      const { body: key } = await boss.call('post', keys, { name: 'CI' });
+      await boss
+        .call('delete', `${keys}/${(key as { id: string }).id}`)
+        .expect(204);
+      await boss.call('delete', `/v1/projects/${project}`).expect(204);
+
+      const read = async (query: string) => {
+        const { body } = await boss
+          .call('get', `/v1/organizations/${organization}/audit-logs${query}`)
+          .expect(200);
+        return (body as { data: { action: string }[] }).data;
+      };
+      const all = await read('');
+      expect(all[0]).toMatchObject({
+        action: 'project.deleted',
+        actor: { name: 'Test', email: boss.email },
+        projectName: 'Test',
+        targetName: 'Test',
+      });
+      expect(all[1]).toMatchObject({
+        action: 'api_key.revoked',
+        targetName: 'CI',
+      });
+      expect(await read('?about=members')).toMatchObject([
+        { action: 'member.removed', targetName: 'Test', projectName: null },
+        { action: 'member.added', targetName: 'Test' },
+      ]);
+      await boss
+        .call(
+          'get',
+          `/v1/organizations/${organization}/audit-logs?about=nothing`,
+        )
+        .expect(400);
+    });
+
     it('records nothing when the change fails', async () => {
       const count = () => prisma.auditLog.count({ where: { organizationId } });
       const before = await count();

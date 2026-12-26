@@ -5,25 +5,55 @@ import { PrismaService } from '../database/prisma.service.js';
 
 const HOUR = 60 * 60 * 1000;
 const RANGES = {
+  '1h': { bucketMs: HOUR / 60, buckets: 60 },
   '24h': { bucketMs: HOUR, buckets: 24 },
   '7d': { bucketMs: 6 * HOUR, buckets: 28 },
   '30d': { bucketMs: 24 * HOUR, buckets: 30 },
 };
 
 export const analyticsSchema = z.object({
-  range: z.enum(['24h', '7d', '30d']).default('24h'),
+  range: z.enum(['1h', '24h', '7d', '30d']).default('24h'),
   /** Minutes ahead of UTC, so that days start at the reader's midnight. */
   utcOffset: z.coerce.number().int().min(-840).max(840).default(0),
 });
 export type AnalyticsInput = z.infer<typeof analyticsSchema>;
 
-type Counts = Record<'succeeded' | 'unfinished' | 'dead' | 'canceled', number>;
+/** With more, a lane of the timetable shows totals. */
+const MAX_ROUTES = 60;
+/** Counting further would not change what a person does. */
+const MAX_OPEN_FAILURES = 1000;
+
+interface Counts {
+  succeeded: number;
+  /** Those of `succeeded` that needed more than one attempt. */
+  late: number;
+  unfinished: number;
+  dead: number;
+  canceled: number;
+}
 const noCounts = (): Counts => ({
   succeeded: 0,
+  late: 0,
   unfinished: 0,
   dead: 0,
   canceled: 0,
 });
+
+interface EndpointCounts {
+  counts: Counts;
+  buckets: Map<number, Counts>;
+}
+
+interface RouteRow {
+  id: string;
+  endpointId: string;
+  eventType: string;
+  status: DeliveryStatus;
+  attemptCount: number;
+  nextAttemptAt: Date | null;
+  createdAt: Date;
+  attemptTimes: Date[];
+}
 
 @Injectable()
 export class AnalyticsService {
@@ -42,28 +72,31 @@ export class AnalyticsService {
     const since = new Date(until - count * bucketMs);
     const firstId = lowestIdAt(since);
 
-    const [[events], groups, latencies] = await Promise.all([
-      this.prisma.$queryRaw<{ count: number }[]>`
+    const [[events], groups, latencies, openFailures, routes] =
+      await Promise.all([
+        this.prisma.$queryRaw<{ count: number }[]>`
         SELECT count(*)::int AS count FROM events
         WHERE project_id = ${projectId}::uuid AND id >= ${firstId}::uuid`,
-      this.prisma.$queryRaw<
-        {
-          bucket: number;
-          endpointId: string;
-          status: DeliveryStatus;
-          count: number;
-        }[]
-      >`
+        this.prisma.$queryRaw<
+          {
+            bucket: number;
+            endpointId: string;
+            status: DeliveryStatus;
+            again: boolean;
+            count: number;
+          }[]
+        >`
         SELECT floor(extract(epoch FROM created_at - ${since}::timestamptz) * 1000 / ${bucketMs}::int)::int AS bucket,
-          endpoint_id AS "endpointId", status::text, count(*)::int AS count
+          endpoint_id AS "endpointId", status::text,
+          attempt_count > 1 AS again, count(*)::int AS count
         FROM event_deliveries
         WHERE project_id = ${projectId}::uuid AND id >= ${firstId}::uuid
-        GROUP BY 1, 2, 3
+        GROUP BY 1, 2, 3, 4
         ORDER BY 2, 1`,
-      // One row per endpoint, and one with a null endpoint for all together.
-      this.prisma.$queryRaw<
-        { endpointId: string | null; p50: number; p95: number }[]
-      >`
+        // One row per endpoint, and one with a null endpoint for all together.
+        this.prisma.$queryRaw<
+          { endpointId: string | null; p50: number; p95: number }[]
+        >`
         SELECT d.endpoint_id AS "endpointId",
           percentile_cont(0.5) WITHIN GROUP (ORDER BY a.duration_ms) AS p50,
           percentile_cont(0.95) WITHIN GROUP (ORDER BY a.duration_ms) AS p95
@@ -73,23 +106,36 @@ export class AnalyticsService {
           AND d.project_id = ${projectId}::uuid AND d.id >= ${firstId}::uuid
           AND a.response_status IS NOT NULL
         GROUP BY GROUPING SETS ((d.endpoint_id), ())`,
-    ]);
+        this.openFailures(projectId),
+        range === '1h' ? this.routes(projectId, firstId) : [],
+      ]);
 
     const total = noCounts();
     const buckets = Array.from({ length: count }, (_, index) => ({
       start: new Date(since.getTime() + index * bucketMs),
       ...noCounts(),
     }));
-    const endpoints = new Map<string, Counts>();
-    for (const { bucket, endpointId, status, count } of groups) {
+    const endpoints = new Map<string, EndpointCounts>();
+    for (const { bucket, endpointId, status, again, count } of groups) {
       const key =
         status === 'pending' || status === 'processing' ? 'unfinished' : status;
-      const endpoint = endpoints.get(endpointId) ?? noCounts();
+      const endpoint = endpoints.get(endpointId) ?? {
+        counts: noCounts(),
+        buckets: new Map<number, Counts>(),
+      };
       endpoints.set(endpointId, endpoint);
-      endpoint[key] += count;
-      total[key] += count;
-      const target = buckets[bucket];
-      if (target) target[key] += count;
+      const inBucket = endpoint.buckets.get(bucket) ?? noCounts();
+      endpoint.buckets.set(bucket, inBucket);
+      for (const target of [
+        total,
+        endpoint.counts,
+        inBucket,
+        buckets[bucket],
+      ]) {
+        if (!target) continue;
+        target[key] += count;
+        if (status === 'succeeded' && again) target.late += count;
+      }
     }
 
     const responseMs = (id: string | null) => {
@@ -107,14 +153,69 @@ export class AnalyticsService {
       successRate: successRate(total),
       responseMs: responseMs(null),
       buckets,
-      endpoints: [...endpoints].map(([endpointId, counts]) => ({
+      openFailures,
+      endpoints: [...endpoints].map(([endpointId, { counts, buckets }]) => ({
         endpointId,
         deliveries: counts,
         successRate: successRate(counts),
         responseMs: responseMs(endpointId),
+        /** Only those with deliveries. `index` is the place in `buckets`. */
+        buckets: [...buckets].map(([index, counts]) => ({ index, ...counts })),
+        /**
+         * Every delivery that did not arrive at the first attempt, for the last
+         * hour. Null for longer periods, or if there are too many.
+         */
+        routes: range === '1h' ? drawable(routes, endpointId) : null,
       })),
     };
   }
+
+  /**
+   * Failures that nobody has sent again, whenever they happened. Endpoints that
+   * are disabled or deleted are left out, like in a bulk replay.
+   */
+  private openFailures(projectId: string) {
+    return this.prisma.$queryRaw<{ endpointId: string; count: number }[]>`
+      SELECT endpoint_id AS "endpointId", count(*)::int AS count
+      FROM (
+        SELECT d.endpoint_id FROM event_deliveries AS d
+        JOIN endpoints AS e ON e.project_id = d.project_id AND e.id = d.endpoint_id
+        WHERE d.project_id = ${projectId}::uuid AND d.status = 'dead'
+          AND e.enabled AND e.deleted_at IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM event_deliveries AS newer
+            WHERE newer.project_id = d.project_id AND newer.event_id = d.event_id
+              AND newer.endpoint_id = d.endpoint_id AND newer.id > d.id)
+        LIMIT ${MAX_OPEN_FAILURES}
+      ) AS failures
+      GROUP BY 1 ORDER BY 2 DESC, 1`;
+  }
+
+  private routes(projectId: string, firstId: string) {
+    return this.prisma.$queryRaw<RouteRow[]>`
+      SELECT d.id, d.endpoint_id AS "endpointId", e.event_type AS "eventType",
+        d.status::text, d.attempt_count AS "attemptCount",
+        d.next_attempt_at AS "nextAttemptAt", d.created_at AS "createdAt",
+        ARRAY(
+          SELECT a.started_at FROM delivery_attempts AS a
+          WHERE a.project_id = d.project_id AND a.delivery_id = d.id
+          ORDER BY a.attempt_number) AS "attemptTimes"
+      FROM (
+        SELECT *, row_number() OVER (PARTITION BY endpoint_id ORDER BY id) AS place
+        FROM event_deliveries
+        WHERE project_id = ${projectId}::uuid AND id >= ${firstId}::uuid
+          AND attempt_count > 0
+          AND NOT (attempt_count = 1 AND status IN ('succeeded', 'processing'))
+      ) AS d
+      JOIN events AS e ON e.project_id = d.project_id AND e.id = d.event_id
+      WHERE d.place <= ${MAX_ROUTES + 1}
+      ORDER BY d.id`;
+  }
+}
+
+function drawable(routes: RouteRow[], id: string) {
+  const own = routes.filter(({ endpointId }) => endpointId === id);
+  return own.length > MAX_ROUTES ? null : own;
 }
 
 /** Of the deliveries that have ended. Null if there are none. */

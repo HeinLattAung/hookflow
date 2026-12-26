@@ -6,30 +6,23 @@ import {
   RequireRole,
 } from '../auth/request-context.js';
 import {
-  type PageInput,
-  pageQuery,
-  pageSchema,
-  toPage,
-} from '../common/pagination.js';
-import { PrismaService } from '../database/prisma.service.js';
+  type AuditQuery,
+  auditQuerySchema,
+  AuditService,
+} from './audit.service.js';
 
 @ApiTags('audit logs')
 @ApiBearerAuth()
 @Controller('v1/organizations/:organizationId/audit-logs')
 export class AuditController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly audit: AuditService) {}
 
   @RequireRole('admin')
   @Get()
-  async list(
+  list(
     @CurrentAccess() { organizationId }: OrganizationAccess,
-    @Query({ schema: pageSchema }) page: PageInput,
+    @Query({ schema: auditQuerySchema }) query: AuditQuery,
   ) {
-    const { where, ...rest } = pageQuery(page);
-    const rows = await this.prisma.auditLog.findMany({
-      where: { ...where, organizationId },
-      ...rest,
-    });
-    return toPage(rows, page.limit);
+    return this.audit.list(organizationId, query);
   }
 }

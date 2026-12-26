@@ -64,6 +64,7 @@ describe('analytics (e2e)', () => {
         endpointId,
         status,
         createdAt,
+        attemptCount: durations.length,
         nextAttemptAt: status === 'pending' ? createdAt : null,
         finishedAt: status === 'pending' ? null : createdAt,
         attempts: {
@@ -123,6 +124,72 @@ describe('analytics (e2e)', () => {
     expect(buckets[23]).toMatchObject({ succeeded: 1, dead: 0 });
     expect(buckets[21]).toMatchObject({ succeeded: 2, dead: 1 });
     expect(buckets[0]).toMatchObject({ start: body.since });
+  });
+
+  it('counts late deliveries as delivered', async () => {
+    const endpointId = await createEndpoint();
+    await add(endpointId, 'succeeded', 2, [100]);
+    await add(endpointId, 'succeeded', 2, [100, 100]);
+    await add(endpointId, 'dead', 2, [100, 100]);
+    const counts = { succeeded: 2, late: 1, dead: 1 };
+    const { buckets, ...body } = await read();
+    expect(buckets[21]).toMatchObject(counts);
+    expect(body).toMatchObject({
+      deliveries: counts,
+      endpoints: [{ buckets: [{ index: 21, ...counts }], routes: null }],
+    });
+  });
+
+  it('shows single deliveries for the last hour, unless there are too many', async () => {
+    const [calm, busy] = [await createEndpoint(), await createEndpoint()];
+    await add(calm, 'succeeded', 0.2, [100]);
+    await add(calm, 'succeeded', 0.5, [100, 100]);
+    await add(calm, 'dead', 0.4, [100]);
+    await add(calm, 'pending', 0.3);
+    await add(calm, 'dead', 1.5, [100]); // before the period
+    for (let i = 0; i < 61; i++) await add(busy, 'dead', 0.1, [1]);
+    const body = await read('?range=1h');
+    expect(body.buckets).toHaveLength(60);
+    const { endpoints } = body as unknown as {
+      endpoints: { endpointId: string; routes: unknown[] | null }[];
+    };
+    const routesOf = (id: string) =>
+      endpoints.find(({ endpointId }) => endpointId === id)?.routes;
+    expect(routesOf(calm)).toEqual([
+      expect.objectContaining({ eventType: 'x', status: 'succeeded' }),
+      expect.objectContaining({ status: 'dead', attemptCount: 1 }),
+    ]);
+    expect(routesOf(calm)?.[0]).toMatchObject({
+      attemptTimes: [expect.any(String), expect.any(String)],
+    });
+    expect(routesOf(busy)).toBeNull();
+  });
+
+  it('counts the failures that someone can still act on, of any age', async () => {
+    const [first, second] = [await createEndpoint(), await createEndpoint()];
+    await add(first, 'dead', 1);
+    await add(first, 'dead', 24 * 40);
+    await add(second, 'dead', 1);
+    expect(await read('?range=1h')).toMatchObject({
+      openFailures: [
+        { endpointId: first, count: 2 },
+        { endpointId: second, count: 1 },
+      ],
+    });
+    // Sent again, so the old failure needs nobody.
+    const old = await prisma.eventDelivery.findFirstOrThrow({
+      where: { projectId, endpointId: first },
+    });
+    await owner
+      .call('post', `/v1/projects/${projectId}/deliveries/${old.id}/replay`)
+      .expect(202);
+    await prisma.endpoint.update({
+      where: { projectId_id: { projectId, id: second } },
+      data: { enabled: false },
+    });
+    expect(await read()).toMatchObject({
+      openFailures: [{ endpointId: first, count: 1 }],
+    });
   });
 
   it('lists each event with the results of its deliveries', async () => {

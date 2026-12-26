@@ -12,6 +12,8 @@ interface DeliveryRow {
   replayRequestId: string | null;
   status: DeliveryStatus;
   attemptCount: number;
+  /** When each finished attempt started. */
+  attemptTimes: Date[];
   nextAttemptAt: Date | null;
   createdAt: Date;
   finishedAt: Date | null;
@@ -40,6 +42,10 @@ export class DeliveriesService {
       SELECT d.id, d.event_id AS "eventId", e.event_type AS "eventType",
         d.endpoint_id AS "endpointId", d.replay_request_id AS "replayRequestId",
         d.status::text, d.attempt_count AS "attemptCount",
+        ARRAY(
+          SELECT a.started_at FROM delivery_attempts AS a
+          WHERE a.project_id = d.project_id AND a.delivery_id = d.id
+          ORDER BY a.attempt_number) AS "attemptTimes",
         d.next_attempt_at AS "nextAttemptAt", d.created_at AS "createdAt",
         d.finished_at AS "finishedAt"
       FROM event_deliveries AS d
@@ -56,6 +62,7 @@ export class DeliveriesService {
       select: {
         id: true,
         eventId: true,
+        event: { select: { eventType: true } },
         endpointId: true,
         replayRequestId: true,
         status: true,
@@ -77,6 +84,7 @@ export class DeliveriesService {
       },
     });
     if (!delivery) throw new NotFoundException();
-    return delivery;
+    const { event, ...rest } = delivery;
+    return { ...rest, eventType: event.eventType };
   }
 }

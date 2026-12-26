@@ -66,7 +66,7 @@ describe('dead letters and replay (e2e)', () => {
     expect(await ids(`endpointId=${first.id}`)).toEqual([]);
     const page = await listed('status=dead&limit=1');
     expect(page.data).toMatchObject([
-      { id: second.id, eventType: 'order.created', attemptCount: 0 },
+      { id: second.id, eventType: 'order.created', attemptTimes: [] },
     ]);
     expect(await ids(`status=dead&cursor=${page.nextCursor}`)).toEqual([
       first.id,

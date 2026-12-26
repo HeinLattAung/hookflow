@@ -102,6 +102,10 @@ export class EventsService {
             endpointId: true,
             status: true,
             attemptCount: true,
+            attempts: {
+              select: { startedAt: true },
+              orderBy: { attemptNumber: 'asc' },
+            },
             nextAttemptAt: true,
             finishedAt: true,
           },
@@ -113,7 +117,13 @@ export class EventsService {
       SELECT payload::text AS data FROM events
       WHERE project_id = ${projectId}::uuid AND id = ${id}::uuid`;
     if (!event || !row) throw new NotFoundException();
-    return `${JSON.stringify(event).slice(0, -1)},"data":${row.data}}`;
+    // The same shape as in the list of deliveries.
+    const deliveries = event.deliveries.map(({ attempts, ...delivery }) => ({
+      ...delivery,
+      attemptTimes: attempts.map(({ startedAt }) => startedAt),
+    }));
+    const json = JSON.stringify({ ...event, deliveries });
+    return `${json.slice(0, -1)},"data":${row.data}}`;
   }
 
   /**

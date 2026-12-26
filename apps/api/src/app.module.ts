@@ -7,6 +7,7 @@ import { AnalyticsService } from './analytics/analytics.service.js';
 import { ApiKeysController } from './api-keys/api-keys.controller.js';
 import { ApiKeysService } from './api-keys/api-keys.service.js';
 import { AuditController } from './audit/audit.controller.js';
+import { AuditService } from './audit/audit.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { DeliveriesController } from './deliveries/deliveries.controller.js';
@@ -48,6 +49,7 @@ import { ReplaysService } from './replays/replays.service.js';
     AuditController,
   ],
   providers: [
+    AuditService,
     MetricsService,
     OrganizationsService,
     MembersService,

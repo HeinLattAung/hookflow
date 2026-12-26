@@ -156,6 +156,24 @@ describe('endpoints and events (e2e)', () => {
         expect(JSON.stringify(audit)).not.toContain('whsec_');
       });
 
+      it('shows until when an old secret works, but never the secret', async () => {
+        const { id, secret } = await createEndpoint();
+        const path = `${endpointsPath()}/${id}`;
+        await owner.call('post', `${path}/rotate-secret`, {}).expect(200);
+        const { body, text } = await owner.call('get', path).expect(200);
+        const date = expect.any(String) as string;
+        expect((body as { secrets: unknown }).secrets).toEqual([
+          { createdAt: date, expiresAt: null },
+          { createdAt: date, expiresAt: date },
+        ]);
+        expect(text).not.toContain(secret);
+
+        const now = { overlapHours: 0 };
+        await owner.call('post', `${path}/rotate-secret`, now).expect(200);
+        const after = await owner.call('get', path).expect(200);
+        expect((after.body as { secrets: unknown[] }).secrets).toHaveLength(1);
+      });
+
       it('ends every old secret at once with overlapHours 0', async () => {
         const { id } = await createEndpoint();
         await rotate(id, { overlapHours: 100 }).expect(200);
@@ -369,8 +387,25 @@ describe('endpoints and events (e2e)', () => {
     expect(body).toMatchObject({
       id,
       eventId,
+      eventType: 'order.created',
       status: 'pending',
       attempts: [{ attemptNumber: 1, durationMs: 12, errorCode: 'timeout' }],
+    });
+    const { startedAt } = (body as { attempts: { startedAt: string }[] })
+      .attempts[0]!;
+    const inList = await owner.call(
+      'get',
+      `/v1/projects/${projectId}/deliveries`,
+    );
+    expect(inList.body).toMatchObject({
+      data: [{ id, attemptTimes: [startedAt] }],
+    });
+    const inEvent = await owner.call(
+      'get',
+      `/v1/projects/${projectId}/events/${eventId}`,
+    );
+    expect(inEvent.body).toMatchObject({
+      deliveries: [{ id, attemptTimes: [startedAt] }],
     });
     const other = await owner.createProject(organizationId, `d-${projects}`);
     await owner
