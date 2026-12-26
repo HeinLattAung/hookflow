@@ -51,6 +51,12 @@ Any member may leave. The last owner can neither leave nor be demoted.
 
 The role is read from the database on every request instead of being stored in the token, so demoting or removing someone works immediately.
 
+The dashboard has a page for members and one for the audit log. There are no invitations: a person needs an account before an admin can add them.
+
+## Audit log
+
+Every administrative change writes one entry in the same transaction, so there is no change without an entry and no entry without a change. Entries store IDs. `GET /v1/organizations/:organizationId/audit-logs` adds the names that people and things have now, also after they were deleted, and takes `about=members|projects|endpoints|api_keys|replays`.
+
 ## Routes are closed by default
 
 Three global guards run on every route:

@@ -1,189 +1,151 @@
 'use client';
 
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import Link from 'next/link';
-import { DeliveryChart } from '@/components/delivery-chart';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { FirstSteps } from '@/components/first-steps';
+import { ReplayFailures } from '@/components/replay-failures';
+import { Fetching } from '@/components/states';
 import { Cell, Row, RowLink, Table } from '@/components/table';
-import { Heading, Notice, Panel, Select } from '@/components/ui';
-import { api, API_URL } from '@/lib/api';
-import { duration, percent } from '@/lib/format';
-import type { Analytics, Delivery, EventSummary, Page } from '@/lib/types';
-import { useFilters } from '@/lib/use-filters';
+import { Timetable } from '@/components/timetable';
+import { ButtonLink, Panel } from '@/components/ui';
+import { api } from '@/lib/api';
+import { duration, percent, shortUrl } from '@/lib/format';
+import { summarize } from '@/lib/timetable';
+import type { EventSummary, Page } from '@/lib/types';
+import { useAnalytics } from '@/lib/use-analytics';
 import { useEndpoints, useProject } from '@/lib/use-project';
-
-const count = (value: number) => value.toLocaleString('en');
 
 export function Overview() {
   const { projectId, path } = useProject();
-  const base = `/projects/${projectId}`;
-  const { filters, set } = useFilters('range');
-  const range = filters.range || '24h';
-  const endpoints = useEndpoints();
-  const analytics = useQuery({
-    queryKey: [projectId, 'analytics', range],
-    queryFn: () => {
-      const utcOffset = -new Date().getTimezoneOffset();
-      return api<Analytics>(
-        `${path}/analytics?range=${range}&utcOffset=${utcOffset}`,
-      );
-    },
-    refetchInterval: 5000,
-    placeholderData: keepPreviousData,
-  });
-  const failures = useQuery({
-    queryKey: [projectId, 'deliveries', 'open-failures'],
-    queryFn: () =>
-      api<Page<Delivery>>(`${path}/deliveries?status=dead&latest=true&limit=1`),
-    refetchInterval: 5000,
-  });
-
   const newest = useQuery({
     queryKey: [projectId, 'events', 'newest'],
-    queryFn: () => api<Page<EventSummary>>(`${path}/events?limit=1`),
-    // Only until the first event ever has arrived.
-    refetchInterval: ({ state }) => (state.data?.data.length ? false : 3000),
+    queryFn: () => api<Page<EventSummary>>(`${path}/events?limit=10`),
+    refetchInterval: 3000,
   });
-
-  const data = analytics.data;
-  if (newest.data?.data.length === 0) {
-    return <GettingStarted base={base} />;
+  // Someone who sees the first event arrive here also sees what became of it.
+  const [isNew, setIsNew] = useState(false);
+  const events = newest.data?.data ?? [];
+  const event =
+    events.find(({ deliveries }) =>
+      deliveries.some(({ status }) => status === 'succeeded'),
+    ) ?? events[0];
+  if (newest.data && !event && !isNew) setIsNew(true);
+  if (isNew) {
+    return <FirstSteps event={event} onFinish={() => setIsNew(false)} />;
   }
-  return (
-    <>
-      <Heading title="Overview">
-        <Select
-          label="Period"
-          value={range}
-          onChange={(value) => set('range', value)}
-          options={[
-            ['24h', 'Last 24 hours'],
-            ['7d', 'Last 7 days'],
-            ['30d', 'Last 30 days'],
-          ]}
-        />
-      </Heading>
-      <Notice error={analytics.error ?? endpoints.error} />
-      {data && newest.data && (
-        <div className="space-y-5">
-          {!!failures.data?.data.length && (
-            <p className="rounded-md bg-red-soft px-4 py-3 text-red-ink">
-              Some deliveries failed for good and were not replayed.{' '}
-              <Link
-                href={`${base}/deliveries?status=dead&latest=true`}
-                className="font-medium underline"
-              >
-                See the failures
-              </Link>
-            </p>
-          )}
-          <Panel>
-            <dl className="flex flex-wrap items-end gap-x-12 gap-y-4 px-5 py-4">
-              <Figure name="Delivered" large>
-                {percent(data.successRate)}
-              </Figure>
-              <Figure name="Events">{count(data.events)}</Figure>
-              <Figure name="Waiting">
-                {count(data.deliveries.unfinished)}
-              </Figure>
-              <Figure name="Failed">{count(data.deliveries.dead)}</Figure>
-              <Figure name="Typical response">
-                {data.responseMs ? duration(data.responseMs.p50) : '–'}
-              </Figure>
-              <Figure name="Slowest 5% take over">
-                {data.responseMs ? duration(data.responseMs.p95) : '–'}
-              </Figure>
-            </dl>
-          </Panel>
-          <section className="rounded-lg border border-line bg-surface">
-            <DeliveryChart analytics={data} />
-          </section>
-          {data.endpoints.length > 0 && (
-            <Panel>
-              <h2 className="px-4 pt-4 font-semibold">Endpoints</h2>
-              <Table
-                columns={['URL', 'Delivered', 'Failed', 'Typical response']}
-              >
-                {data.endpoints.map((endpoint) => (
-                  <Row key={endpoint.endpointId}>
-                    <Cell className="max-w-md truncate">
-                      <RowLink
-                        href={`${base}/deliveries?endpointId=${endpoint.endpointId}`}
-                      >
-                        {endpoints.urlOf(endpoint.endpointId)}
-                      </RowLink>
-                    </Cell>
-                    <Cell className="tabular-nums">
-                      {percent(endpoint.successRate)}
-                    </Cell>
-                    <Cell className="tabular-nums">
-                      {count(endpoint.deliveries.dead)}
-                    </Cell>
-                    <Cell className="whitespace-nowrap tabular-nums">
-                      {endpoint.responseMs
-                        ? duration(endpoint.responseMs.p50)
-                        : '–'}
-                    </Cell>
-                  </Row>
-                ))}
-              </Table>
-            </Panel>
-          )}
-        </div>
-      )}
-    </>
-  );
+  return newest.data ? <Figures /> : <Fetching query={newest} />;
 }
 
-const Figure = ({
-  name,
-  large,
-  children,
-}: {
-  name: string;
-  large?: boolean;
-  children: string;
-}) => (
-  <div className="flex flex-col-reverse">
-    <dt className="text-sm text-muted">{name}</dt>
-    <dd
-      className={`font-semibold tracking-tight ${large ? 'text-5xl' : 'text-2xl'}`}
-    >
-      {children}
-    </dd>
-  </div>
-);
+function Figures() {
+  const { projectId } = useProject();
+  const base = `/projects/${projectId}/deliveries`;
+  const endpoints = useEndpoints();
+  const { analytics, period, picker } = useAnalytics();
 
-function GettingStarted({ base }: { base: string }) {
-  const link = 'text-blue-ink underline';
+  const problem = [analytics, endpoints].find(({ error }) => error);
+  const { data } = analytics;
+  if (!data || !endpoints.data) {
+    return <Fetching query={problem ?? analytics} />;
+  }
+  const summary = summarize(data, period, (id) =>
+    shortUrl(endpoints.urlOf(id)),
+  );
+  const { failures, failuresText, endpointId } = summary;
+
+  const resultsOf = (id: string) =>
+    data.endpoints.find(({ endpointId }) => endpointId === id);
+  const failedAt = (id: string) => resultsOf(id)?.deliveries.dead ?? 0;
+  // Failures first, then by name. The table has the same order.
+  const lanes = [
+    ...data.endpoints.map(({ endpointId }) => endpointId),
+    ...endpoints.data
+      .filter(({ id, enabled }) => enabled && !resultsOf(id))
+      .map(({ id }) => id),
+  ]
+    .map((id) => ({ id, url: endpoints.urlOf(id) }))
+    .sort(
+      (a, b) => failedAt(b.id) - failedAt(a.id) || a.url.localeCompare(b.url),
+    );
+  const results = lanes.flatMap(({ id }) => resultsOf(id) ?? []);
   return (
-    <div className="max-w-2xl">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        Send your first webhook
-      </h1>
-      <ol className="mt-5 list-decimal space-y-5 pl-5 marker:font-semibold">
-        <li>
-          <Link href={`${base}/endpoints`} className={link}>
-            Add an endpoint
-          </Link>
-          , the URL that should receive your webhooks.
-        </li>
-        <li>
-          <Link href={`${base}/api-keys`} className={link}>
-            Create an API key
-          </Link>{' '}
-          for your server.
-        </li>
-        <li>
-          Send an event:
-          <pre className="mt-2 overflow-x-auto rounded-lg border border-line bg-surface p-4 text-sm">
-            {`curl ${API_URL}/v1/events \\
-  -H "Authorization: Bearer $HOOKFLOW_API_KEY" \\
-  -H "Idempotency-Key: order-1" \\
-  -H "Content-Type: application/json" \\
-  -d '{"eventType":"order.created","data":{"orderId":"1"}}'`}
-          </pre>
-        </li>
-      </ol>
-    </div>
+    <>
+      {problem && <Fetching query={problem} />}
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+        <div className="min-w-0 flex-[1_1_20rem]">
+          <div role="status">
+            <h1 className="line-clamp-3 text-title-phone font-semibold [overflow-wrap:anywhere] sm:text-title">
+              {summary.title}
+            </h1>
+          </div>
+          <p className="mt-2 text-soft">{summary.text}</p>
+        </div>
+        {failures > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <ReplayFailures
+              endpointId={endpointId}
+              text={`Send ${failuresText} again`}
+            />
+            <ButtonLink
+              kind="primary"
+              href={`${base}?status=dead&latest=true${endpointId ? `&endpointId=${endpointId}` : ''}`}
+            >
+              See the failures
+            </ButtonLink>
+          </div>
+        )}
+      </div>
+      <div className="mt-10 space-y-10">
+        <Timetable
+          analytics={data}
+          endpoints={lanes}
+          hrefOf={({ endpointId, deliveryId }) =>
+            `${base}${deliveryId ? `/${deliveryId}` : ''}?endpointId=${endpointId}`
+          }
+        >
+          {picker}
+        </Timetable>
+        {results.length > 0 && (
+          <Panel>
+            <h2 className="px-3 pb-2 text-section font-semibold">Endpoints</h2>
+            <Table
+              columns={[
+                'URL',
+                { name: 'Delivered', number: true },
+                { name: 'Failed', number: true },
+                { name: 'Typical response', number: true },
+                { name: 'Slowest 5% over', number: true },
+              ]}
+            >
+              {results.map(
+                ({ endpointId, successRate, deliveries, responseMs }) => (
+                  <Row key={endpointId}>
+                    <Cell className="max-w-80 min-w-40 truncate">
+                      <RowLink
+                        href={`/projects/${projectId}/endpoints/${endpointId}`}
+                      >
+                        {shortUrl(endpoints.urlOf(endpointId))}
+                      </RowLink>
+                    </Cell>
+                    <Cell number>{percent(successRate)}</Cell>
+                    <Cell
+                      number
+                      className={deliveries.dead > 0 ? 'text-red' : ''}
+                    >
+                      {deliveries.dead.toLocaleString('en')}
+                    </Cell>
+                    <Cell number>
+                      {responseMs ? duration(responseMs.p50) : '–'}
+                    </Cell>
+                    <Cell number>
+                      {responseMs ? duration(responseMs.p95) : '–'}
+                    </Cell>
+                  </Row>
+                ),
+              )}
+            </Table>
+          </Panel>
+        )}
+      </div>
+    </>
   );
 }

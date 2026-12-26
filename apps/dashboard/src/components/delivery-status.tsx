@@ -1,95 +1,122 @@
-import type { DeliveryStatus } from '@/lib/types';
+import {
+  Ban,
+  CircleCheck,
+  CircleX,
+  Clock,
+  type LucideIcon,
+  Send,
+} from 'lucide-react';
+import { placesOf } from '@/lib/route';
+import type { Delivery, DeliveryStatus } from '@/lib/types';
 
-const STATUS: Record<DeliveryStatus, [text: string, className: string]> = {
-  succeeded: ['Delivered', 'bg-blue-soft text-blue-ink'],
-  pending: ['Waiting', 'bg-amber-soft text-amber-ink'],
-  processing: ['Sending', 'bg-amber-soft text-amber-ink'],
-  dead: ['Failed', 'bg-red-soft text-red-ink'],
-  canceled: ['Canceled', 'bg-page text-muted'],
+const STATUS: Record<
+  DeliveryStatus,
+  [text: string, color: string, icon: LucideIcon]
+> = {
+  succeeded: ['Delivered', 'text-blue', CircleCheck],
+  pending: ['Waiting', 'text-amber', Clock],
+  processing: ['Sending', 'text-amber', Send],
+  dead: ['Failed', 'text-red', CircleX],
+  canceled: ['Canceled', 'text-soft', Ban],
 };
 
 export const statusText = (status: DeliveryStatus) => STATUS[status][0];
 
-export function StatusBadge({ status }: { status: DeliveryStatus }) {
-  const [text, className] = STATUS[status];
+export function Status({ status }: { status: DeliveryStatus }) {
+  const [text, color, Icon] = STATUS[status];
   return (
     <span
-      className={`rounded px-2 py-0.5 text-sm font-medium whitespace-nowrap ${className}`}
+      className={`inline-flex items-center gap-1.5 align-bottom whitespace-nowrap ${color}`}
     >
+      <Icon className="size-4.5 shrink-0" aria-hidden />
       {text}
     </span>
   );
 }
 
-const MAX_ATTEMPTS = 5;
+const WIDTH = 72;
+/** Half of the largest mark, and the smallest distance between two. */
+const EDGE = 6;
+const GAP = 12;
+
+export const countAttempts = (count: number) =>
+  count === 0
+    ? 'Not sent yet'
+    : `${count} ${count === 1 ? 'attempt' : 'attempts'}`;
 
 /**
- * The attempts of a delivery in order: a cross for each failure, a tick for the
- * success, and an empty ring for each attempt it still has left.
+ * The route of a delivery, small enough for a row. The marks are explained in
+ * DESIGN.md.
  */
-export function AttemptTrack({
+export function Route({
   status,
   attemptCount,
-}: {
-  status: DeliveryStatus;
-  attemptCount: number;
-}) {
-  const unfinished = status === 'pending' || status === 'processing';
-  const failed =
-    status === 'succeeded' || status === 'processing'
-      ? attemptCount - 1
-      : attemptCount;
-  const marks = [
-    ...Array<'failed'>(Math.max(failed, 0)).fill('failed'),
-    ...(status === 'succeeded' ? ['delivered' as const] : []),
-    ...(unfinished
-      ? Array<'left'>(Math.max(MAX_ATTEMPTS - failed, 0)).fill('left')
-      : []),
-  ];
-  const label = `${attemptCount} ${attemptCount === 1 ? 'attempt' : 'attempts'}`;
-  if (marks.length === 0) return <span className="text-muted">Not sent</span>;
-  const width = marks.length * 18 - 4;
+  attemptTimes,
+  nextAttemptAt,
+}: Pick<
+  Delivery,
+  'status' | 'attemptCount' | 'attemptTimes' | 'nextAttemptAt'
+>) {
+  const label = countAttempts(attemptCount);
+  const [, color] = STATUS[status];
+  const times = attemptTimes.map((time) => Date.parse(time));
+  const last = times.at(-1) ?? 0;
+  // The last mark is the result, or an attempt that has no result yet.
+  if (status === 'pending') {
+    times.push(Math.max(Date.parse(nextAttemptAt ?? ''), last) || last);
+  } else if (status === 'processing' || status === 'canceled') {
+    times.push(last);
+  }
+  const places = placesOf(times, WIDTH - 2 * EDGE, GAP).map((x) => x + EDGE);
+  const end = places.pop() ?? EDGE;
   return (
     <svg
       role="img"
       aria-label={label}
-      width={width}
+      width={WIDTH}
       height="14"
-      viewBox={`0 0 ${width} 14`}
-      className="overflow-visible"
+      className={color}
     >
       <title>{label}</title>
-      <line x1="7" x2={width - 7} y1="7" y2="7" className="stroke-line" />
-      {marks.map((mark, index) => (
-        <g key={index} transform={`translate(${index * 18})`}>
-          <circle
-            cx="7"
-            cy="7"
-            r="6"
-            strokeWidth="1.5"
-            className={
-              mark === 'delivered'
-                ? 'fill-blue stroke-blue'
-                : mark === 'failed'
-                  ? 'fill-surface stroke-red'
-                  : 'fill-surface stroke-line'
-            }
-          />
-          {mark !== 'left' && (
-            <path
-              d={
-                mark === 'delivered'
-                  ? 'M4.2 7.2 6.3 9.2 9.9 5'
-                  : 'M5 5 9 9 M9 5 5 9'
-              }
-              fill="none"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              className={mark === 'delivered' ? 'stroke-white' : 'stroke-red'}
-            />
-          )}
-        </g>
+      {places.length > 0 && (
+        <line x1={EDGE} x2={end} y1="7" y2="7" stroke="currentColor" />
+      )}
+      {places.map((x) => (
+        <circle
+          key={x}
+          cx={x}
+          cy="7"
+          r="3.5"
+          strokeWidth="1.5"
+          className="fill-ground stroke-red"
+        />
       ))}
+      {status === 'succeeded' && places.length === 0 ? (
+        <rect
+          x={end - 2}
+          y="1"
+          width="4"
+          height="12"
+          rx="1"
+          fill="currentColor"
+        />
+      ) : status === 'succeeded' ? (
+        <circle cx={end} cy="7" r="5" fill="currentColor" />
+      ) : status === 'dead' ? (
+        <rect x={end - 5} y="2" width="10" height="10" fill="currentColor" />
+      ) : status === 'canceled' ? (
+        <path d={`M${end} 2v10`} stroke="currentColor" strokeWidth="2" />
+      ) : (
+        <circle
+          cx={end}
+          cy="7"
+          r="4.25"
+          strokeWidth="1.5"
+          strokeDasharray={status === 'pending' ? '2 2' : undefined}
+          stroke="currentColor"
+          className="fill-ground"
+        />
+      )}
     </svg>
   );
 }

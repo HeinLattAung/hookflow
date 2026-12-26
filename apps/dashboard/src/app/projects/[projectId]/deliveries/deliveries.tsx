@@ -1,38 +1,27 @@
 'use client';
 
-import {
-  AttemptTrack,
-  StatusBadge,
-  statusText,
-} from '@/components/delivery-status';
+import { useParams } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { Route, statusText } from '@/components/delivery-status';
+import { Checkbox, Segments, Select } from '@/components/forms';
 import { ReplayFailures } from '@/components/replay-failures';
-import { Cell, Row, RowLink, Table } from '@/components/table';
-import {
-  Empty,
-  Heading,
-  LoadMore,
-  Notice,
-  Panel,
-  Select,
-  Time,
-} from '@/components/ui';
+import { Inset, List, ListBody, ListHeader, Split } from '@/components/split';
+import { Fetching } from '@/components/states';
+import { Empty, LoadMore } from '@/components/ui';
+import { UrlInRow } from '@/components/url';
+import { shortUrl } from '@/lib/format';
 import type { Delivery, DeliveryStatus } from '@/lib/types';
 import { useFilters } from '@/lib/use-filters';
 import { usePages } from '@/lib/use-pages';
 import { useEndpoints, useProject } from '@/lib/use-project';
 
-const STATUSES: DeliveryStatus[] = [
-  'succeeded',
-  'pending',
-  'processing',
-  'dead',
-  'canceled',
-];
+const QUICK: DeliveryStatus[] = ['dead', 'pending', 'succeeded'];
 
-export function Deliveries() {
+export function Deliveries({ children }: { children: ReactNode }) {
+  const { deliveryId } = useParams<{ deliveryId?: string }>();
   const { projectId, path } = useProject();
   const endpoints = useEndpoints();
-  const { filters, set, isFiltered } = useFilters(
+  const { filters, change, set, isFiltered, query } = useFilters(
     'status',
     'endpointId',
     'latest',
@@ -42,88 +31,127 @@ export function Deliveries() {
     `${path}/deliveries`,
     filters,
   );
-  return (
+  const base = `/projects/${projectId}/deliveries`;
+  const status = filters.status as DeliveryStatus | '';
+  const rare = status && !QUICK.includes(status) ? [status] : [];
+  const list = (
     <>
-      <Heading title="Deliveries">
-        <Select
-          label="Status"
-          value={filters.status}
-          onChange={(value) => set('status', value)}
-          options={[
-            ['', 'Any status'],
-            ...STATUSES.map((status): [string, string] => [
-              status,
-              statusText(status),
-            ]),
-          ]}
-        />
-        <Select
-          label="Endpoint"
-          value={filters.endpointId}
-          onChange={(value) => set('endpointId', value)}
-          options={[
-            ['', 'All endpoints'],
-            ...(endpoints.data ?? []).map(({ id, url }): [string, string] => [
-              id,
-              url,
-            ]),
-          ]}
-        />
-        <label className="flex items-center gap-1.5 text-sm">
-          <input
-            type="checkbox"
-            checked={filters.latest === 'true'}
-            onChange={(event) =>
-              set('latest', event.target.checked ? 'true' : '')
+      <ListHeader title="Deliveries">
+        <div className="-ml-0.5 overflow-x-auto p-0.5">
+          <Segments
+            label="Status"
+            value={status}
+            onChange={(value) =>
+              // A failure that was sent again needs nobody's attention.
+              change({ status: value, latest: value === 'dead' ? 'true' : '' })
             }
+            options={[
+              ['', 'All'],
+              ...[...QUICK, ...rare].map((status): [string, string] => [
+                status,
+                statusText(status),
+              ]),
+            ]}
           />
-          Hide replayed
-        </label>
-        <ReplayFailures endpointId={filters.endpointId} />
-      </Heading>
-      <Notice error={deliveries.error} />
-      {deliveries.rows && (
-        <Panel>
-          {deliveries.rows.length === 0 ? (
-            <Empty
-              title={isFiltered ? 'No deliveries match' : 'No deliveries yet'}
+        </div>
+        {(endpoints.data?.length ?? 0) > 1 && (
+          <Select
+            label="Endpoint"
+            hideLabel
+            value={filters.endpointId}
+            onChange={(value) => set('endpointId', value)}
+            options={[
+              ['', 'All endpoints'],
+              ...(endpoints.data ?? []).map(({ id, url }): [string, string] => [
+                id,
+                shortUrl(url),
+              ]),
+            ]}
+          />
+        )}
+        {status === 'dead' && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <Checkbox
+              checked={filters.latest === 'true'}
+              onChange={(event) =>
+                set('latest', event.target.checked ? 'true' : '')
+              }
             >
-              {isFiltered
-                ? 'Change the filters to see more.'
-                : 'Each event creates one delivery for every endpoint that wants it.'}
-            </Empty>
-          ) : (
-            <Table
-              columns={['Event', 'Status', 'Attempts', 'Endpoint', 'Created']}
-            >
-              {deliveries.rows.map((delivery) => (
-                <Row key={delivery.id}>
-                  <Cell>
-                    <RowLink
-                      href={`/projects/${projectId}/deliveries/${delivery.id}`}
-                    >
-                      {delivery.eventType}
-                    </RowLink>
-                  </Cell>
-                  <Cell>
-                    <StatusBadge status={delivery.status} />
-                  </Cell>
-                  <Cell>
-                    <AttemptTrack {...delivery} />
-                  </Cell>
-                  <Cell className="max-w-72 truncate text-muted">
-                    {endpoints.urlOf(delivery.endpointId)}
-                  </Cell>
-                  <Cell className="text-muted">
-                    <Time value={delivery.createdAt} />
-                  </Cell>
-                </Row>
-              ))}
-            </Table>
-          )}
+              Hide sent again
+            </Checkbox>
+            {!!deliveries.rows?.length && (
+              <ReplayFailures endpointId={filters.endpointId} />
+            )}
+          </div>
+        )}
+      </ListHeader>
+      <ListBody>
+        {(deliveries.isLoading || deliveries.error) && (
+          <Inset>
+            <div className="px-3">
+              <Fetching query={deliveries} />
+            </div>
+          </Inset>
+        )}
+        {deliveries.rows?.length === 0 && (
+          <Inset>
+            <NoDeliveries status={status} isFiltered={isFiltered} />
+          </Inset>
+        )}
+        <List
+          label="Deliveries"
+          openId={deliveryId}
+          items={(deliveries.rows ?? []).map((delivery) => ({
+            id: delivery.id,
+            createdAt: delivery.createdAt,
+            href: `${base}/${delivery.id}${query}`,
+            title: delivery.eventType,
+            note: <UrlInRow url={endpoints.urlOf(delivery.endpointId)} />,
+            mark: (
+              <>
+                <span className="sr-only">{statusText(delivery.status)}</span>
+                <Route {...delivery} />
+              </>
+            ),
+          }))}
+        />
+        <Inset>
           <LoadMore query={deliveries} />
-        </Panel>
-      )}
+        </Inset>
+      </ListBody>
     </>
+  );
+  return (
+    <Split
+      title="Deliveries"
+      openId={deliveryId}
+      back={{ href: base + query, text: 'All deliveries' }}
+      list={list}
+    >
+      {children}
+    </Split>
+  );
+}
+
+function NoDeliveries({
+  status,
+  isFiltered,
+}: {
+  status: string;
+  isFiltered: boolean;
+}) {
+  if (status === 'dead') {
+    return (
+      <Empty title="Nothing failed">
+        Deliveries that HookFlow gave up on appear here.
+      </Empty>
+    );
+  }
+  return isFiltered ? (
+    <Empty title="No deliveries match">Change the filters to see more.</Empty>
+  ) : (
+    <Empty title="No deliveries yet">
+      Each event creates one delivery for every endpoint that wants it.
+    </Empty>
   );
 }

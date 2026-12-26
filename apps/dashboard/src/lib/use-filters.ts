@@ -11,14 +11,24 @@ export function useFilters<K extends string>(...names: K[]) {
   const filters = Object.fromEntries(
     names.map((name) => [name, current.get(name) ?? '']),
   ) as Record<K, string>;
-  const set = (name: K, value: string) => {
+  const change = (changes: Partial<Record<K, string>>) => {
     const next = new URLSearchParams(search);
-    if (value) next.set(name, value);
-    else next.delete(name);
+    for (const [name, value] of Object.entries<string | undefined>(changes)) {
+      if (value) next.set(name, value);
+      else next.delete(name);
+    }
     startTransition(() => {
       setSearch(next.toString());
       router.replace(next.size ? `${pathname}?${next}` : pathname);
     });
   };
-  return { filters, set, isFiltered: names.some((name) => filters[name]) };
+  return {
+    filters,
+    change,
+    set: (name: K, value: string) =>
+      change({ [name]: value } as Partial<Record<K, string>>),
+    isFiltered: names.some((name) => filters[name]),
+    /** For links that keep the filters. */
+    query: search && `?${search}`,
+  };
 }

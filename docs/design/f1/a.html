@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en" data-direction="a">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A, Route - HookFlow design directions</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Radio+Canada:wght@400;500;600&family=Spline+Sans+Mono&display=swap"
+    />
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      :root {
+        --font: 'Radio Canada', sans-serif;
+        --ink: #17203f;
+        --soft: #59617c;
+        --line: #dcdfe8;
+        --ground: #ffffff;
+        --tint: #f3f4f8;
+        --frame: #1a2450;
+        --frame-soft: #b4bcdc;
+        --frame-pick: #2d3a72;
+        --blue: #2f58c9;
+        --red: #c6273a;
+        --red-tint: #fcecee;
+        --focus: #2f58c9;
+        --tip: #ff7583;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 204px minmax(380px, 460px) minmax(0, 1fr);
+        flex: 1;
+        min-height: 0;
+      }
+      .frame {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+        padding: 18px 12px;
+        color: #fff;
+        background: var(--frame);
+        --focus: #fff;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 0 10px;
+        font-weight: 600;
+        font-size: 17px;
+      }
+      .project {
+        width: 100%;
+        padding: 9px 10px;
+        border: 1px solid #4a5690;
+        border-radius: 6px;
+        background: none;
+        text-align: left;
+        line-height: 1.3;
+      }
+      .project small {
+        display: block;
+        font-size: 13px;
+        color: var(--frame-soft);
+      }
+      nav a {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 10px;
+        border-radius: 6px;
+        color: var(--frame-soft);
+        text-decoration: none;
+      }
+      nav a:hover {
+        color: #fff;
+      }
+      nav a[aria-current] {
+        color: #fff;
+        font-weight: 500;
+        background: var(--frame-pick);
+      }
+      nav hr {
+        height: 12px;
+        border: 0;
+      }
+      .list {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        border-right: 1px solid var(--line);
+      }
+      .list header {
+        padding: 20px 20px 14px;
+      }
+      .list h1 {
+        font-size: 22px;
+        font-weight: 600;
+      }
+      .filters {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .filters button {
+        white-space: nowrap;
+        padding: 6px 11px;
+        border: 1px solid #a9afc3;
+        border-radius: 6px;
+        background: none;
+        font-size: 14px;
+      }
+      .rows {
+        overflow: auto;
+        padding-bottom: 20px;
+      }
+      .rows h2 {
+        position: sticky;
+        top: 0;
+        padding: 8px 20px;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--soft);
+        background: var(--ground);
+        z-index: 1;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 108px 44px;
+        align-items: center;
+        gap: 14px;
+        width: 100%;
+        padding: 9px 20px;
+        border: 0;
+        border-top: 1px solid var(--line);
+        background: none;
+        text-align: left;
+      }
+      .row:hover {
+        background: var(--tint);
+      }
+      .row[aria-pressed='true'] {
+        background: #e6e9f5;
+      }
+      .row:focus-visible {
+        outline-offset: -2px;
+      }
+      .row b {
+        display: block;
+        font-weight: 500;
+      }
+      .row span span {
+        display: block;
+        font-size: 14px;
+        color: var(--soft);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .row time {
+        font-size: 14px;
+        color: var(--soft);
+        text-align: right;
+      }
+      .mini {
+        width: 108px;
+        height: 14px;
+        overflow: visible;
+      }
+      .mini line {
+        stroke-width: 1.5;
+      }
+      .detail {
+        overflow: auto;
+        padding: 26px 36px 40px;
+      }
+      .detail > * {
+        max-width: 940px;
+      }
+      .back {
+        display: none;
+      }
+      .head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
+      }
+      .head h2 {
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .head p {
+        margin-top: 6px;
+        color: var(--soft);
+      }
+      .primary {
+        flex: none;
+        min-width: 116px;
+        padding: 10px 18px;
+        border: 0;
+        border-radius: 6px;
+        font-weight: 500;
+        color: #fff;
+        background: var(--frame);
+      }
+      .primary:hover {
+        background: var(--frame-pick);
+      }
+      .primary:disabled {
+        opacity: 0.6;
+      }
+      [data-result]:not(:empty) {
+        margin-top: 14px;
+        font-weight: 500;
+        color: var(--blue);
+      }
+      /* The signature: the route of one delivery. */
+      .route {
+        display: flex;
+        margin: 40px 0 36px;
+        padding-bottom: 4px;
+      }
+      .stop {
+        position: relative;
+        flex: var(--gap) 0 74px;
+        min-width: 0;
+      }
+      .stop:last-child {
+        flex: 0 0 66px;
+      }
+      .stop:not(:last-child)::before {
+        content: '';
+        position: absolute;
+        top: 41px;
+        left: 0;
+        right: 0;
+        border-top: 3px solid var(--leg);
+      }
+      .stop button {
+        position: relative;
+        display: block;
+        padding: 0;
+        border: 0;
+        background: none;
+        text-align: left;
+      }
+      .stop button time {
+        display: block;
+        height: 22px;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .stop .mark {
+        display: block;
+        width: 28px;
+        height: 28px;
+        margin: 6px 0 8px;
+        border-radius: 50%;
+        background: var(--ground);
+      }
+      .mark circle {
+        stroke-width: 1.8;
+      }
+      .mark.bad circle {
+        fill: var(--ground);
+        stroke: var(--red);
+      }
+      .mark.bad path {
+        stroke: var(--red);
+      }
+      .mark.ok circle {
+        fill: var(--blue);
+        stroke: var(--blue);
+      }
+      .mark.ok path {
+        stroke: #fff;
+      }
+      .stop [aria-pressed='true'] b {
+        text-decoration: underline 2px;
+        text-underline-offset: 5px;
+      }
+      .stop b {
+        font-weight: 600;
+      }
+      .wait {
+        position: absolute;
+        top: 49px;
+        left: 40px;
+        right: 6px;
+        font-size: 13px;
+        color: var(--soft);
+        white-space: nowrap;
+      }
+      .papers {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 36px;
+        border-top: 1px solid var(--line);
+        padding-top: 22px;
+      }
+      .papers h3 {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .papers p {
+        margin: 4px 0 12px;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .papers pre {
+        padding: 14px 16px;
+        border-radius: 4px;
+        background: var(--tint);
+      }
+      .papers pre + pre {
+        margin-top: 8px;
+      }
+      .menu {
+        display: none;
+      }
+      @media (max-width: 1100px) {
+        .app {
+          grid-template-columns: 340px minmax(0, 1fr);
+          grid-template-rows: auto minmax(0, 1fr);
+        }
+        .frame {
+          grid-column: 1 / -1;
+          flex-direction: row;
+          align-items: center;
+          padding: 10px 14px;
+        }
+        .frame nav,
+        .frame .project small {
+          display: none;
+        }
+        .frame .project {
+          width: auto;
+          padding: 5px 10px;
+        }
+        .menu {
+          display: block;
+          margin-left: auto;
+          padding: 9px 14px;
+          border: 1px solid #4a5690;
+          border-radius: 6px;
+          background: none;
+        }
+        .row {
+          grid-template-columns: minmax(0, 1fr) 72px 42px;
+        }
+        .mini {
+          width: 72px;
+        }
+        .detail {
+          padding: 24px;
+        }
+        .filters {
+          gap: 6px;
+        }
+        .filters button {
+          padding: 6px 8px;
+        }
+        .papers {
+          grid-template-columns: 1fr;
+          gap: 24px;
+        }
+      }
+      @media (max-width: 900px) {
+        /* The route turns downwards where there is no width for it. */
+        .route {
+          flex-direction: column;
+          margin: 28px 0;
+        }
+        .stop,
+        .stop:last-child {
+          flex: none;
+          min-height: 72px;
+        }
+        .stop:last-child {
+          min-height: 30px;
+        }
+        .stop:not(:last-child)::before {
+          top: 14px;
+          bottom: -14px;
+          left: 13px;
+          right: auto;
+          border-top: 0;
+          border-left: 3px solid var(--leg);
+        }
+        .stop button {
+          display: grid;
+          grid-template-columns: 28px 74px auto;
+          gap: 12px;
+          align-items: center;
+        }
+        .stop button .mark {
+          order: -1;
+          margin: 0;
+        }
+        .stop button time {
+          height: auto;
+        }
+        .wait {
+          top: 34px;
+        }
+      }
+      @media (max-width: 700px) {
+        .app {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .detail,
+        .open .list {
+          display: none;
+        }
+        .open .detail {
+          display: block;
+        }
+        .back {
+          display: inline-block;
+          margin-bottom: 14px;
+          padding: 9px 14px;
+          border: 1px solid #a9afc3;
+          border-radius: 6px;
+          background: none;
+        }
+        .head {
+          flex-direction: column;
+          gap: 16px;
+        }
+        .head h2 {
+          font-size: 24px;
+          overflow-wrap: anywhere;
+        }
+        .primary {
+          width: 100%;
+          min-height: 44px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="review"></div>
+    <div class="app">
+      <div class="frame">
+        <div class="brand" id="brand"></div>
+        <button class="project">Orders<small>Demo shop</small></button>
+        <nav aria-label="Project">
+          <a href="#">Overview</a>
+          <a href="#">Events</a>
+          <a href="#" aria-current="page">Deliveries</a>
+          <a href="#">Replays</a>
+          <hr />
+          <a href="#">Endpoints</a>
+          <a href="#">API keys</a>
+          <a href="#">Settings</a>
+          <hr />
+          <a href="#">Members</a>
+          <a href="#">Audit log</a>
+        </nav>
+        <button class="menu">Menu</button>
+      </div>
+      <section class="list" aria-label="Deliveries">
+        <header>
+          <h1>Deliveries</h1>
+          <div class="filters">
+            <button>Any status</button><button>All endpoints</button
+            ><button>Last hour</button>
+          </div>
+        </header>
+        <div class="rows" id="rows"></div>
+      </section>
+      <main class="detail" id="detail"></main>
+    </div>
+    <script src="sample.js"></script>
+    <script>
+      document.querySelector('#brand').innerHTML = LOGO + 'HookFlow';
+      const $ = (id) => document.querySelector(id);
+
+      // Root scale: the first waits are seconds, the last one is minutes.
+      const place = (seconds) => Math.sqrt(seconds);
+
+      function mini(d) {
+        const x = (a) =>
+          d.attempts.length > 1
+            ? 7 + (94 * place(a.at - d.created)) / place(1100)
+            : 7;
+        const last = x(d.attempts.at(-1));
+        return `<svg class="mini" viewBox="0 0 108 14" role="img" aria-label="${d.attempts.length} attempts"><line x1="7" x2="${last}" y1="7" y2="7" stroke="var(--${d.state === 'failed' ? 'red' : 'blue'})"/>${d.attempts
+          .map((a, i) => {
+            const at = x(a);
+            if (d.attempts.length === 1)
+              return `<rect x="${at - 1.5}" width="3" height="14" rx="1" fill="var(--blue)"/>`;
+            if (a.ok)
+              return `<circle cx="${at}" cy="7" r="5.5" fill="var(--blue)"/>`;
+            if (i === 4)
+              return `<rect x="${at - 5}" y="2" width="10" height="10" rx="1" fill="var(--red)"/>`;
+            return `<circle cx="${at}" cy="7" r="3.5" stroke-width="1.5" stroke="var(--red)" fill="var(--ground)"/>`;
+          })
+          .join('')}</svg>`;
+      }
+
+      const row = (d) =>
+        `<button class="row" data-id="${d.id}"><span><b>${d.type}</b><span>${host(d)}</span></span>${mini(d)}<time>${clock(d.created, false)}</time></button>`;
+      $('#rows').innerHTML =
+        `<h2>Failed, ${failed.length}</h2>${failed.map(row).join('')}<h2>Delivered, ${deliveries.length - failed.length}</h2>${deliveries
+          .filter((d) => d.state === 'delivered')
+          .map(row)
+          .join('')}`;
+
+      function show(d, picked = d.attempts.length - 1) {
+        document
+          .querySelectorAll('.row')
+          .forEach((r) =>
+            r.setAttribute('aria-pressed', String(r.dataset.id === d.id)),
+          );
+        const total = d.finished - d.created;
+        const a = d.attempts[picked];
+        const ok = d.state === 'delivered';
+        $('#detail').innerHTML = `
+          <button class="back">Back to the list</button>
+          <div class="head">
+            <div>
+              <h2>${d.type} ${ok ? 'reached' : 'did not reach'} ${d.endpoint}</h2>
+              <p>${
+                ok
+                  ? d.attempts.length === 1
+                    ? 'Accepted on the first attempt.'
+                    : `Accepted on attempt ${d.attempts.length}, after ${span(total)}.`
+                  : `HookFlow stopped after ${d.attempts.length} attempts in ${span(total)}.`
+              }</p>
+            </div>
+            <button class="primary" data-replay>Send again</button>
+          </div>
+          <p data-result role="status"></p>
+          <ol class="route" aria-label="Route of this delivery">${d.attempts
+            .map((x, i) => {
+              const next = d.attempts[i + 1];
+              const wait = next ? next.at - x.at : 0;
+              return `<li class="stop" style="--gap:${place(wait).toFixed(1)};--leg:var(--${ok ? 'blue' : 'red'})"><button aria-pressed="${i === picked}" data-attempt="${i}" aria-label="Attempt ${i + 1}, ${clock(x.at)}, ${x.ok ? 'accepted' : 'refused'} with ${x.status}"><time>${clock(x.at)}</time>${mark(x.ok)}<b>${x.status}</b></button>${next ? `<span class="wait">${span(wait)}</span>` : ''}</li>`;
+            })
+            .join('')}</ol>
+          <div class="papers">
+            <section>
+              <h3>Answer to attempt ${picked + 1}</h3>
+              <p>${a.status} ${a.ok ? 'OK' : 'Service Unavailable'}, after ${a.ms} ms</p>
+              <pre>${a.ok ? '{ "received": true }' : 'upstream is not available'}</pre>
+            </section>
+            <section>
+              <h3>What HookFlow sent</h3>
+              <p>POST ${ENDPOINTS[d.endpoint]}</p>
+              <pre>${payload(d)}</pre>
+            </section>
+          </div>`;
+        document.querySelectorAll('[data-attempt]').forEach(
+          (b) =>
+            (b.onclick = () => {
+              show(d, Number(b.dataset.attempt));
+              document
+                .querySelector(`[data-attempt="${b.dataset.attempt}"]`)
+                .focus();
+            }),
+        );
+        $('.back').onclick = () => $('.app').classList.remove('open');
+        replayButton(
+          'Send again',
+          'Sent again at 06:12:03 and accepted with 200.',
+        );
+      }
+      $('#rows').onclick = (event) => {
+        const id = event.target.closest('.row')?.dataset.id;
+        if (!id) return;
+        show(deliveries.find((d) => d.id === id));
+        $('.app').classList.add('open');
+      };
+      show(failed[1]);
+    </script>
+  </body>
+</html>

@@ -20,10 +20,36 @@ export const fullTime = (time: string) =>
     timeStyle: 'medium',
   });
 
+export const clockTime = (time: string, seconds = false) =>
+  new Date(time).toLocaleTimeString('en', {
+    timeStyle: seconds ? 'medium' : 'short',
+  });
+
+/** The heading above the rows of one day, for example "Today" or "Dec 24". */
+export function dayName(time: string, now = new Date()): string {
+  const date = new Date(time);
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (date.toDateString() === now.toDateString()) return 'Today';
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return date.toLocaleDateString('en', {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+  });
+}
+
+/** An endpoint in a sentence or a list: its URL without the usual parts. */
+export function shortUrl(url: string): string {
+  const parsed = URL.parse(url);
+  if (!parsed) return url;
+  return parsed.host + (parsed.pathname + parsed.search).replace(/^\/$/, '');
+}
+
 /** For example "85 ms", "6.3 s" or "2 min 5 s". */
 export function duration(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
+  if (ms < 60_000) return `${+(ms / 1000).toFixed(1)} s`;
   const seconds = Math.round(ms / 1000);
   const rest = seconds % 60;
   return `${Math.floor(seconds / 60)} min${rest ? ` ${rest} s` : ''}`;

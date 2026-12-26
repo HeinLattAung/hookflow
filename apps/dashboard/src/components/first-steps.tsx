@@ -1,0 +1,208 @@
+'use client';
+
+import { Check } from 'lucide-react';
+import Link from 'next/link';
+import { type ReactNode, useState } from 'react';
+import { API_URL } from '@/lib/api';
+import type { EventSummary } from '@/lib/types';
+import { useApiKeys, useEndpoints, useProject } from '@/lib/use-project';
+import { ApiKeyForm } from './api-key-form';
+import { statusText } from './delivery-status';
+import { EndpointForm } from './endpoint-form';
+import { Button, Code, CopyButton } from './ui';
+
+const REQUEST = `curl ${API_URL}/v1/events \\
+  -H "Authorization: Bearer $HOOKFLOW_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"eventType":"order.created","data":{"orderId":"1"}}'`;
+
+/**
+ * From an empty project to the first webhook that arrived. Every step notices
+ * by itself that it is done.
+ */
+export function FirstSteps({
+  event,
+  onFinish,
+}: {
+  /** The newest event, once there is one. */
+  event: EventSummary | undefined;
+  onFinish: () => void;
+}) {
+  const { projectId, can, role } = useProject();
+  const endpoints = useEndpoints();
+  const keys = useApiKeys();
+  const [open, setOpen] = useState<'endpoint' | 'key'>();
+  const close = () => setOpen(undefined);
+
+  const hasEndpoint = !!endpoints.data?.length;
+  const hasKey = !!keys.data?.some(({ revokedAt }) => !revokedAt) || !!event;
+  const arrived = !!event?.deliveries.some(
+    ({ status }) => status === 'succeeded',
+  );
+  const isOnTheWay = !!event?.deliveries.some(({ status }) =>
+    ['pending', 'processing'].includes(status),
+  );
+  const done = [hasEndpoint, hasKey, !!event, arrived];
+  const current = done.indexOf(false);
+  const step = (index: number) => ({
+    isDone: done[index]!,
+    isCurrent: index === current,
+    isLast: index === done.length - 1,
+  });
+  if (!endpoints.data || !role || keys.isLoading) return null;
+  return (
+    <div className="max-w-2xl">
+      <h1 className="text-title-phone font-semibold sm:text-title">
+        {arrived ? 'Your first webhook arrived' : 'Send your first webhook'}
+      </h1>
+      <p role="status" className="mt-2 text-soft">
+        {arrived
+          ? 'The overview shows from now on whether everything is fine.'
+          : `${done.filter(Boolean).length} of ${done.length} steps done`}
+      </p>
+      <ol className="mt-8">
+        <Step
+          {...step(0)}
+          title="Add an endpoint"
+          text="The URL of yours that receives webhooks."
+        >
+          {can('developer') ? (
+            <Button
+              kind={current === 0 ? 'primary' : 'secondary'}
+              onClick={() => setOpen('endpoint')}
+            >
+              Add endpoint
+            </Button>
+          ) : (
+            <p>A developer of your organization can do this.</p>
+          )}
+        </Step>
+        <Step
+          {...step(1)}
+          title="Create an API key"
+          text="Your server needs it to send events."
+        >
+          {can('admin') ? (
+            <Button
+              kind={current === 1 ? 'primary' : 'secondary'}
+              onClick={() => setOpen('key')}
+            >
+              Create API key
+            </Button>
+          ) : (
+            <p>An admin of your organization can give you one.</p>
+          )}
+        </Step>
+        <Step
+          {...step(2)}
+          title="Send an event"
+          text={`From a terminal, with ${can('admin') ? 'your key' : 'a key from an admin'} in HOOKFLOW_API_KEY. This page notices it.`}
+        >
+          <Request />
+        </Step>
+        <Step {...step(3)} title="See it arrive" text={arrivalText(event)}>
+          {event && (
+            <Link
+              href={`/projects/${projectId}/events/${event.id}`}
+              className="tap font-medium underline"
+            >
+              See the event
+            </Link>
+          )}
+          {event && !isOnTheWay && (
+            <div className="mt-4">
+              <p className="mb-2">Then try again:</p>
+              <Request />
+            </div>
+          )}
+        </Step>
+      </ol>
+      {arrived && (
+        <Button kind="primary" onClick={onFinish}>
+          Go to the overview
+        </Button>
+      )}
+      {open === 'endpoint' && <EndpointForm onClose={close} />}
+      {open === 'key' && <ApiKeyForm onClose={close} />}
+    </div>
+  );
+}
+
+const Request = () => (
+  <>
+    <Code>{REQUEST}</Code>
+    <div className="mt-3">
+      <CopyButton text={REQUEST} />
+    </div>
+  </>
+);
+
+function arrivalText(event: EventSummary | undefined): string {
+  if (!event) return 'HookFlow signs the event and sends it to your endpoint.';
+  const [first] = event.deliveries;
+  if (!first) {
+    return `No endpoint wanted ${event.eventType}. Check the event types of your endpoint.`;
+  }
+  if (event.deliveries.some(({ status }) => status === 'succeeded')) {
+    return `${event.eventType} was delivered.`;
+  }
+  return first.status === 'dead'
+    ? `${event.eventType} did not arrive. The event shows why.`
+    : `${event.eventType}: ${statusText(first.status).toLowerCase()}. If your endpoint does not answer, HookFlow tries again.`;
+}
+
+/** A stop on the way. What to do is open for the current step only. */
+function Step({
+  isDone,
+  isCurrent,
+  isLast,
+  title,
+  text,
+  children,
+}: {
+  isDone: boolean;
+  isCurrent: boolean;
+  isLast: boolean;
+  title: string;
+  text: string;
+  children: ReactNode;
+}) {
+  // Only the last stop is a real delivery, and blue means delivered.
+  const mark = isDone
+    ? isLast
+      ? 'bg-blue text-on-action'
+      : 'bg-action text-on-action'
+    : isCurrent
+      ? 'border-2 border-action'
+      : 'border-2 border-dashed border-control';
+  return (
+    <li
+      aria-current={isCurrent ? 'step' : undefined}
+      className="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 pb-8"
+    >
+      {!isLast && (
+        <span
+          className={`absolute top-7 bottom-0 left-[0.8125rem] w-0.5 ${isDone ? 'bg-action' : 'bg-line'}`}
+        />
+      )}
+      <span className={`grid size-7 place-items-center rounded-full ${mark}`}>
+        {isDone && (
+          <Check
+            key="done"
+            className="size-4.5"
+            strokeWidth={2.5}
+            aria-hidden
+          />
+        )}
+      </span>
+      <div>
+        <h2 className="pt-0.5 font-semibold">
+          {title}
+          {isDone && <span className="sr-only">, done</span>}
+        </h2>
+        <p className="mt-0.5 text-soft">{text}</p>
+        {isCurrent && <div className="mt-3">{children}</div>}
+      </div>
+    </li>
+  );
+}

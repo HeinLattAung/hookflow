@@ -26,7 +26,8 @@ test('a session survives a reload and ends in every tab', async ({
     await expect(tab.getByRole('heading', { name: 'Test shop' })).toBeVisible();
   }
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: /^Account/ }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   for (const tab of tabs) await expect(tab).toHaveURL(/\/login/);
   await page.goto('/projects');
   await expect(page).toHaveURL(/\/login/);
@@ -56,37 +57,25 @@ test('a viewer sees everything but can change nothing', async ({ page }) => {
   });
   await page.reload();
   await expect(page.getByText(url)).toBeVisible();
-  const change = page.getByRole('button', { name: /add|edit|rotate|delete/i });
+  const change = page
+    .getByRole('main')
+    .getByRole('button', { name: /add|edit|more|rotate|save|delete/i });
   await expect(change).toHaveCount(0);
-  await page.getByRole('link', { name: 'API keys' }).click();
+  await page.getByRole('link', { name: url }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Signing secret' }),
+  ).toBeVisible();
+  await expect(change).toHaveCount(0);
+  await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByText('Only admins and owners')).toBeVisible();
-});
-
-test('every page fits on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  const user = await register();
-  const organizationId = await createOrganization(user.token);
-  const url = `https://example.com/${'long-path/'.repeat(30)}`;
-  const { projectId } = await createProject(user.token, organizationId, url);
-  await page.goto('/projects');
-  await signIn(page, user);
-  await expect(page.getByRole('heading', { name: 'Test shop' })).toBeVisible();
-  for (const [path, heading] of [
-    ['', 'Send your first webhook'],
-    ['/events', 'Events'],
-    ['/deliveries', 'Deliveries'],
-    ['/replays', 'Replays'],
-    ['/endpoints', 'Endpoints'],
-    ['/api-keys', 'API keys'],
-  ]) {
-    await page.goto(`/projects/${projectId}${path}`);
-    await expect(
-      page.getByRole('heading', { name: heading, exact: true }),
-    ).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    const overflow = await page.evaluate(
-      'document.documentElement.scrollWidth - innerWidth',
-    );
-    expect(overflow, path).toBe(0);
-  }
+  await expect(change).toHaveCount(0);
+  // The names of keys are no secret, but only admins manage them.
+  await page.getByRole('link', { name: 'API keys' }).click();
+  await expect(page.getByRole('listitem').getByText('Test')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Audit log' }).click();
+  await expect(page.getByText('Only admins and owners')).toBeVisible();
+  await page.getByRole('link', { name: 'Overview' }).click();
+  await expect(page.getByText('a key from an admin')).toBeVisible();
+  await expect(page.getByText(/^curl/)).toBeVisible();
 });

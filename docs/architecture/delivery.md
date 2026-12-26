@@ -61,7 +61,7 @@ A temporary failure is retried up to four times; see [reliability](reliability.m
 
 The status line decides the result. If the body then stalls, a 2xx still counts: the receiver has accepted the event. The first 4 KB of the body are kept for debugging.
 
-`GET /v1/projects/:projectId/deliveries/:deliveryId` shows a delivery and its attempts.
+`GET /v1/projects/:projectId/deliveries/:deliveryId` shows a delivery and its attempts. In lists, `attemptTimes` has the start of each finished attempt.
 
 ## Duplicates and crashes
 

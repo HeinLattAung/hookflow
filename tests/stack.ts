@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, openSync, readFileSync } from 'node:fs';
+import { mkdirSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { connect } from 'node:net';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -87,6 +87,12 @@ export async function startStack({ dashboard = false } = {}): Promise<Stack> {
     runApp('api');
     await waitFor(`${API_URL}/health/ready`, 'api');
     if (dashboard) {
+      // Next.js writes finished pages here while it runs. They stay when Turborepo
+      // restores another build, and would load the scripts of the old one.
+      rmSync(resolve(root, 'apps/dashboard/.next/server/route-cache'), {
+        recursive: true,
+        force: true,
+      });
       const next = resolve(
         root,
         'apps/dashboard/node_modules/next/dist/bin/next',

@@ -1,95 +1,77 @@
 'use client';
 
 import { type UseInfiniteQueryResult } from '@tanstack/react-query';
+import { CircleAlert, LoaderCircle } from 'lucide-react';
+import Link from 'next/link';
 import {
   type ButtonHTMLAttributes,
-  type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
+  useCallback,
   useEffect,
-  useId,
-  useRef,
   useState,
 } from 'react';
 import { fullTime, relativeTime } from '@/lib/format';
 
+// In high contrast mode, the transparent edge is all that shows a button.
 const BUTTONS = {
-  primary: 'bg-button text-white hover:brightness-110',
-  secondary: 'border border-grey bg-surface hover:border-ink',
-  danger: 'border border-grey bg-surface text-red-ink hover:border-red',
+  /** One for each screen. */
+  primary:
+    'border border-transparent bg-action text-on-action hover:opacity-90',
+  secondary: 'border border-control hover:bg-tint',
+  /** Only to confirm something that cannot be undone. */
+  danger: 'border border-transparent bg-red text-on-action hover:opacity-90',
 };
+
+const BUTTON =
+  'relative inline-flex min-h-9 items-center justify-center gap-2 rounded-control px-3.5 py-1.5 text-small font-medium whitespace-nowrap transition-[background-color,opacity] duration-150 disabled:cursor-not-allowed pointer-coarse:min-h-11 [&_svg]:size-4.5 [&_svg]:shrink-0';
+
+/** Looks like a button, but leads to a page. */
+export const ButtonLink = ({
+  kind = 'secondary',
+  href,
+  children,
+}: {
+  kind?: keyof typeof BUTTONS;
+  href: string;
+  children: ReactNode;
+}) => (
+  <Link href={href} className={`${BUTTON} ${BUTTONS[kind]}`}>
+    {children}
+  </Link>
+);
 
 export function Button({
   kind = 'secondary',
   busy = false,
   className = '',
+  children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   kind?: keyof typeof BUTTONS;
   busy?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
       type="button"
       {...props}
       disabled={busy || props.disabled}
-      className={`rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap disabled:opacity-55 ${BUTTONS[kind]} ${className}`}
-    />
-  );
-}
-
-const INPUT =
-  'w-full rounded-md border border-grey bg-surface px-3 py-1.5 placeholder:text-grey';
-
-export function Field({
-  label,
-  hint,
-  ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
-  const id = useId();
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium">
-        {label}
-      </label>
-      <input
-        id={id}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        {...props}
-        className={INPUT}
-      />
-      {hint && (
-        <p id={`${id}-hint`} className="mt-1 text-sm text-muted">
-          {hint}
-        </p>
-      )}
-    </div>
-  );
-}
-
-export function Select({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: [value: string, text: string][];
-}) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="max-w-64 rounded-md border border-grey bg-surface px-2 py-1.5 text-sm"
+      aria-busy={busy || undefined}
+      className={`${BUTTON} ${busy ? '' : 'disabled:opacity-50'} ${BUTTONS[kind]} ${className}`}
     >
-      {options.map(([value, text]) => (
-        <option key={value} value={value}>
-          {text}
-        </option>
-      ))}
-    </select>
+      {/* The hidden text keeps the width and the name of the button. */}
+      <span className={`contents ${busy ? 'text-transparent' : ''}`}>
+        {children}
+      </span>
+      {busy && (
+        <span
+          className={`absolute inset-0 grid place-items-center ${kind === 'secondary' ? 'text-ink' : 'text-on-action'}`}
+        >
+          <LoaderCircle className="animate-spin" aria-hidden />
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -101,17 +83,64 @@ export function Heading({
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-title-phone font-semibold sm:text-title">{title}</h1>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
   );
 }
 
+/**
+ * Holds a table or a list. It reaches a little over the page's edge, so that
+ * the text of its rows stands exactly under the headings.
+ */
 export const Panel = ({ children }: { children: ReactNode }) => (
-  <section className="overflow-x-auto rounded-lg border border-line bg-surface">
+  <section className="-mx-3 overflow-x-auto">{children}</section>
+);
+
+/** Data exactly as it was sent or received. */
+export function Code({ children }: { children: ReactNode }) {
+  const [scrolls, setScrolls] = useState(false);
+  // Long data is a stop for the keyboard, or it could not be scrolled there.
+  const measure = useCallback((element: HTMLPreElement) => {
+    const update = () =>
+      setScrolls(element.scrollHeight > element.clientHeight);
+    const sizes = new ResizeObserver(update);
+    sizes.observe(element);
+    sizes.observe(element.firstElementChild!);
+    return () => sizes.disconnect();
+  }, []);
+  return (
+    <pre
+      ref={measure}
+      {...(scrolls && { tabIndex: 0, role: 'group', 'aria-label': 'Data' })}
+      className="max-h-[36rem] overflow-auto rounded-code bg-tint p-4 [overflow-wrap:anywhere] whitespace-pre-wrap"
+    >
+      <code className="block">{children}</code>
+    </pre>
+  );
+}
+
+/** Names and values. The parent must be a container, for its width. */
+export const Facts = ({ children }: { children: ReactNode }) => (
+  <dl className="grid gap-x-6 gap-y-0.5 @min-[35rem]:grid-cols-[max-content_1fr] @min-[35rem]:gap-y-2 [&_dt]:text-soft">
     {children}
-  </section>
+  </dl>
+);
+
+export const Fact = ({
+  name,
+  children,
+}: {
+  name: string;
+  children: ReactNode;
+}) => (
+  <div className="contents">
+    <dt>{name}</dt>
+    <dd className="min-w-0 [overflow-wrap:anywhere] @max-[35rem]:mb-3">
+      {children}
+    </dd>
+  </div>
 );
 
 export function Notice({ error }: { error: Error | null }) {
@@ -119,134 +148,83 @@ export function Notice({ error }: { error: Error | null }) {
   return (
     <p
       role="alert"
-      className="rounded-md bg-red-soft px-3 py-2 text-sm text-red-ink"
+      className="flex gap-2.5 rounded-code bg-red-tint px-3 py-2.5 text-small text-red"
     >
-      {error.message}
+      <CircleAlert className="size-4.5 shrink-0" aria-hidden />
+      <span className="min-w-0 break-words">{error.message}</span>
     </p>
   );
 }
 
+/** Says what belongs here. `action` is the one next step, if there is one. */
 export function Empty({
   title,
+  action,
   children,
 }: {
   title: string;
+  action?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <div className="px-6 py-12 text-center">
+    <div className="border-y border-line px-3 py-10">
       <p className="font-medium">{title}</p>
-      <div className="mx-auto mt-1 max-w-md text-muted">{children}</div>
+      <div className="mt-1 max-w-prose text-soft">{children}</div>
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
-/** Mount it to open it. Escape, Cancel and finishing all call onClose. */
-export function Dialog({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  useEffect(() => ref.current?.showModal(), []);
+/** The shape of a list that is still on its way. */
+export function Loading({ rows = 5 }: { rows?: number }) {
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      onClose={onClose}
-      className="w-[min(30rem,calc(100vw-2rem))] rounded-xl bg-surface p-6"
-    >
-      <h2 id={titleId} className="mb-4 text-lg font-semibold">
-        {title}
-      </h2>
-      {children}
-    </dialog>
-  );
-}
-
-/** Asks before something that cannot be undone or reaches many receivers. */
-export function Confirm({
-  title,
-  action,
-  kind = 'danger',
-  busy,
-  error,
-  onConfirm,
-  onClose,
-  children,
-}: {
-  title: string;
-  action: string;
-  kind?: 'primary' | 'danger';
-  busy: boolean;
-  error: Error | null;
-  onConfirm: () => void;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Dialog title={title} onClose={onClose}>
-      <div className="space-y-4">
-        <div className="text-muted">{children}</div>
-        <Notice error={error} />
-        <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button kind={kind} busy={busy} onClick={onConfirm}>
-            {action}
-          </Button>
+    <div role="status" className="appears-late -mx-3">
+      <span className="sr-only">Loading</span>
+      {Array.from({ length: rows }, (_, index) => (
+        <div
+          key={index}
+          className="flex h-11 items-center gap-8 border-t px-3 border-line"
+        >
+          <span className="h-3 w-1/4 rounded-code bg-line" />
+          <span className="h-3 w-1/6 rounded-code bg-tint" />
+          <span className="ml-auto h-3 w-20 rounded-code bg-tint" />
         </div>
-      </div>
-    </Dialog>
+      ))}
+    </div>
   );
 }
 
-export function CopyButton({ text }: { text: string }) {
-  const [label, setLabel] = useState('Copy');
+export function CopyButton({
+  text,
+  children = 'Copy',
+  kind,
+  onCopied,
+  ref,
+}: {
+  text: string;
+  /** What it copies, where that is not plain to see. */
+  children?: string;
+  kind?: keyof typeof BUTTONS;
+  onCopied?: () => void;
+  ref?: Ref<HTMLButtonElement>;
+}) {
+  const [label, setLabel] = useState(children);
   return (
     <Button
+      ref={ref}
+      kind={kind}
       onClick={() =>
         navigator.clipboard.writeText(text).then(
-          () => setLabel('Copied'),
+          () => {
+            setLabel('Copied');
+            onCopied?.();
+          },
           () => setLabel('Copying was blocked'),
         )
       }
     >
-      {label}
+      <span aria-live="polite">{label}</span>
     </Button>
-  );
-}
-
-/** A key or secret that the API returns only once. */
-export function OneTimeSecret({
-  secret,
-  onClose,
-  children,
-}: {
-  secret: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className="space-y-4">
-      <p className="text-muted">{children}</p>
-      <code className="block rounded-md bg-page p-3 text-sm break-all">
-        {secret}
-      </code>
-      <p className="rounded-md bg-amber-soft px-3 py-2 text-sm text-amber-ink">
-        Save it now. HookFlow will not show it again.
-      </p>
-      <div className="flex justify-end gap-2">
-        <CopyButton text={secret} />
-        <Button kind="primary" onClick={onClose}>
-          Done
-        </Button>
-      </div>
-    </div>
   );
 }
 
@@ -277,7 +255,7 @@ export function LoadMore({
 }) {
   if (!query.hasNextPage) return null;
   return (
-    <div className="border-t border-line p-3 text-center">
+    <div className="border-t border-line p-3">
       <Button
         busy={query.isFetchingNextPage}
         onClick={() => void query.fetchNextPage()}

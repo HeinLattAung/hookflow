@@ -1,0 +1,23 @@
+/* The colours of DESIGN.md. Step F2 moves them into the dashboard. */
+:root {
+  color-scheme: light dark;
+  --font: 'Radio Canada', 'Noto Sans Myanmar', sans-serif;
+  --ground: light-dark(#ffffff, #12172b);
+  --tint: light-dark(#f3f4f8, #1a2139);
+  --picked: light-dark(#e6e9f5, #1f2747);
+  --line: light-dark(#dcdfe8, #2b3454);
+  --control: light-dark(#858ca3, #6b769c);
+  --ink: light-dark(#17203f, #e8ebf5);
+  --soft: light-dark(#59617c, #a5adc6);
+  --frame: light-dark(#1a2450, #0c1020);
+  --frame-pick: light-dark(#2d3a72, #232c4f);
+  --frame-soft: light-dark(#b4bcdc, #a5adc6);
+  --action: light-dark(#1a2450, #e8ebf5);
+  --on-action: light-dark(#ffffff, #12172b);
+  --blue: light-dark(#2f58c9, #6c8df0);
+  --red: light-dark(#c6273a, #f0606d);
+  --red-tint: light-dark(#fcecee, #29192c);
+  --amber: light-dark(#8a5a00, #e0b050);
+  --focus: light-dark(#2f58c9, #6c8df0);
+  --tip: #ff7583;
+}

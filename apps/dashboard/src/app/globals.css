@@ -1,55 +1,108 @@
 @import 'tailwindcss';
 
-/* Airmail: blue is delivered, red is not. */
+/* The rules behind these values are in DESIGN.md at the root. */
 :root {
   color-scheme: light dark;
-  --page: light-dark(#eff3f9, #0f1629);
-  --surface: light-dark(#ffffff, #17203a);
-  --ink: light-dark(#16213a, #e9eef8);
-  --muted: light-dark(#55617a, #a3afc8);
-  --line: light-dark(#d9e0ec, #2b3757);
-  --blue: light-dark(#2a5fd0, #5b8def);
-  --blue-ink: light-dark(#2150b5, #92b4f7);
-  --blue-soft: light-dark(#e4ecfb, #1f3160);
-  --red: light-dark(#cf3540, #e0525b);
-  --red-ink: light-dark(#b3242f, #f2949a);
-  --red-soft: light-dark(#fbe6e7, #46222f);
-  --amber: light-dark(#d99a00, #c98f0a);
-  --amber-ink: light-dark(#805a00, #ebbf57);
-  --amber-soft: light-dark(#fcf0d2, #3d331d);
-  --grey: light-dark(#8a94a6, #76819a);
-  --button: light-dark(#2a5fd0, #3568d4);
+  --ground: light-dark(#ffffff, #12172b);
+  --tint: light-dark(#f3f4f8, #1a2139);
+  --picked: light-dark(#e6e9f5, #1f2747);
+  --line: light-dark(#dcdfe8, #2b3454);
+  --control: light-dark(#858ca3, #6b769c);
+  --ink: light-dark(#17203f, #e8ebf5);
+  --soft: light-dark(#59617c, #a5adc6);
+  --frame: light-dark(#1a2450, #0c1020);
+  --frame-pick: light-dark(#2d3a72, #232c4f);
+  --frame-soft: light-dark(#b4bcdc, #a5adc6);
+  --action: light-dark(#1a2450, #e8ebf5);
+  --on-action: light-dark(#ffffff, #12172b);
+  --blue: light-dark(#2f58c9, #6c8df0);
+  --red: light-dark(#c6273a, #f0606d);
+  --red-tint: light-dark(#fcecee, #29192c);
+  --amber: light-dark(#8a5a00, #e0b050);
+  --tip: var(--red);
 }
 
+/* The defaults are removed, so only the values of the design can be used. */
 @theme inline {
   --color-*: initial;
-  --color-page: var(--page);
-  --color-surface: var(--surface);
-  --color-ink: var(--ink);
-  --color-muted: var(--muted);
+  --color-ground: var(--ground);
+  --color-tint: var(--tint);
+  --color-picked: var(--picked);
   --color-line: var(--line);
+  --color-control: var(--control);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-frame: var(--frame);
+  --color-frame-pick: var(--frame-pick);
+  --color-frame-soft: var(--frame-soft);
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
   --color-blue: var(--blue);
-  --color-blue-ink: var(--blue-ink);
-  --color-blue-soft: var(--blue-soft);
   --color-red: var(--red);
-  --color-red-ink: var(--red-ink);
-  --color-red-soft: var(--red-soft);
+  --color-red-tint: var(--red-tint);
   --color-amber: var(--amber);
-  --color-amber-ink: var(--amber-ink);
-  --color-amber-soft: var(--amber-soft);
-  --color-grey: var(--grey);
-  --color-button: var(--button);
+  --color-tip: var(--tip);
   --color-white: #ffffff;
-  --font-sans: var(--font-schibsted);
-  --font-mono: var(--font-spline);
+
+  /* 700, 900 and 1100 pixels. */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 43.75rem;
+  --breakpoint-md: 56.25rem;
+  --breakpoint-lg: 68.75rem;
+
+  --font-*: initial;
+  --font-sans: var(--font-radio-canada), var(--font-myanmar), sans-serif;
+  --font-mono: var(--font-spline), monospace;
+
+  --text-*: initial;
+  --text-code: 0.8125rem;
+  --text-code--line-height: 1.6;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.45;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.45;
+  /* iOS zooms into a field with smaller text. */
+  --text-field: 1rem;
+  --text-field--line-height: 1.45;
+  --text-section: 1.125rem;
+  --text-section--line-height: 1.2;
+  --text-title-phone: 1.5rem;
+  --text-title-phone--line-height: 1.2;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.2;
+  /* Only for the public page and beside the sign-in form. */
+  --text-display: clamp(2.25rem, 1.25rem + 4vw, 4.25rem);
+  --text-display--line-height: 1.04;
+
+  --radius-*: initial;
+  --radius-mark: 1px;
+  --radius-code: 4px;
+  --radius-control: 6px;
+  --radius-dialog: 10px;
+
+  --shadow-*: initial;
+  --shadow-float: 0 8px 24px -4px rgb(12 16 32 / 0.22);
 }
 
 @layer base {
   body {
-    background: var(--page);
+    /* Needed for dialog backdrops in Safari on iOS 26 and later. */
+    position: relative;
+    background: var(--ground);
     color: var(--ink);
-    font-family: var(--font-sans), sans-serif;
-    font-size: 0.9375rem;
+    font-size: var(--text-body);
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  pre,
+  code {
+    font-size: var(--text-code);
+    line-height: 1.6;
   }
   :focus-visible {
     outline: 2px solid var(--blue);
@@ -60,23 +113,114 @@
   }
   th {
     text-align: start;
-    font-weight: 500;
+    font-weight: 400;
   }
-  dialog {
-    margin: auto;
-    color: inherit;
+  /* With reduced motion everything changes at once. A spinner keeps turning,
+     slowly, because it says that something is still happening. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0s !important;
+    }
+    .animate-spin {
+      animation-duration: 4s;
+    }
   }
-  dialog::backdrop {
-    background: rgb(10 18 38 / 0.5);
+  /* A high contrast mode of the system replaces our colours. What is chosen
+     needs another sign, and the marks of a chart must stay visible. */
+  @media (forced-colors: active) {
+    [aria-current],
+    [aria-pressed='true'],
+    [data-highlighted] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+    [data-marks] {
+      forced-color-adjust: none;
+    }
   }
 }
 
-@utility airmail {
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--blue) 0 10px,
-    var(--surface) 10px 20px,
-    var(--red) 20px 30px,
-    var(--surface) 30px 40px
-  );
+/* Things that open over the page: they fade in and move a little. */
+@utility floats {
+  background: var(--ground);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-float);
+  transition:
+    opacity 150ms ease-out,
+    scale 150ms ease-out;
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
+/* The navigation is dark in both modes. */
+@utility framed {
+  --tip: #ff7583;
+  background: var(--frame);
+  color: #ffffff;
+  & :focus-visible {
+    outline-color: #ffffff;
+  }
+}
+
+/* The dark blue band of the public pages, the same in both modes. */
+@utility night {
+  color-scheme: dark;
+  --ground: #1a2450;
+  --tint: #243062;
+  --line: #3d4a80;
+  --control: #8791bd;
+  --ink: #ffffff;
+  --soft: #b4bcdc;
+  --blue: #8aa5f7;
+  --red: #ff7583;
+  --amber: #e8bb60;
+  --tip: #ff7583;
+  --action: #ffffff;
+  --on-action: #1a2450;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+/* On a touch screen, a small link can be hit in an area of at least 44 by 44
+   pixels, without taking more place. */
+@utility tap {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 50% -0.625rem auto;
+      height: 2.75rem;
+      translate: 0 -50%;
+    }
+  }
+}
+
+/* A new attempt on the route of a delivery that is being watched. */
+@utility arrives {
+  animation: arrive 300ms ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+
+/* A fast answer should not flash a loading state first. */
+@utility appears-late {
+  animation: appear 0s 200ms both;
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
 }

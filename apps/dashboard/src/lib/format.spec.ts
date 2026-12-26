@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { duration, percent, relativeTime, safePath, slugFor } from './format';
+import {
+  dayName,
+  duration,
+  percent,
+  relativeTime,
+  safePath,
+  shortUrl,
+  slugFor,
+} from './format';
 
 describe('format', () => {
   it('never calls a failure 100%', () => {
@@ -10,8 +18,9 @@ describe('format', () => {
   });
 
   it('writes durations and times for people', () => {
-    expect([85, 6300, 60_000, 125_000].map(duration)).toEqual([
+    expect([85, 6000, 6300, 60_000, 125_000].map(duration)).toEqual([
       '85 ms',
+      '6 s',
       '6.3 s',
       '1 min',
       '2 min 5 s',
@@ -25,6 +34,25 @@ describe('format', () => {
       'now',
       'in 5 seconds',
     ]);
+  });
+
+  it('names days in the time zone of the reader', () => {
+    const now = new Date(2026, 0, 1, 0, 30);
+    const at = (...date: [number, number, number, number]) =>
+      dayName(new Date(...date).toISOString(), now);
+    expect(at(2026, 0, 1, 0)).toBe('Today');
+    expect(at(2025, 11, 31, 23)).toBe('Yesterday');
+    expect(at(2025, 11, 30, 23)).toBe('Dec 30, 2025');
+    expect(at(2026, 5, 3, 1)).toBe('Jun 3');
+  });
+
+  it('shortens the URL of an endpoint', () => {
+    expect(shortUrl('https://example.com/')).toBe('example.com');
+    expect(shortUrl('http://a.test:81/hooks/?x=1')).toBe(
+      'a.test:81/hooks/?x=1',
+    );
+    expect(shortUrl('Deleted endpoint')).toBe('Deleted endpoint');
+    expect(shortUrl('')).toBe('');
   });
 
   it('makes a valid slug from any name', () => {

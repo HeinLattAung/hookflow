@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en" data-direction="overview">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Overview, the chosen direction - HookFlow</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Radio+Canada:wght@400;500;600&family=Noto+Sans+Myanmar:wght@400;600&family=Spline+Sans+Mono&display=swap"
+    />
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="tokens.css" />
+    <style>
+      .app {
+        display: grid;
+        grid-template-columns: 204px minmax(0, 1fr);
+        flex: 1;
+        min-height: 0;
+      }
+      .frame {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+        padding: 18px 12px;
+        color: #fff;
+        background: var(--frame);
+        --focus: #fff;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 0 10px;
+        font-weight: 600;
+        font-size: 17px;
+      }
+      .project,
+      .menu {
+        padding: 9px 10px;
+        border: 1px solid #6b769c;
+        border-radius: 6px;
+        background: none;
+        text-align: left;
+        line-height: 1.3;
+      }
+      .project small {
+        display: block;
+        font-size: 13px;
+        color: var(--frame-soft);
+      }
+      nav a {
+        display: block;
+        padding: 8px 10px;
+        border-radius: 6px;
+        color: var(--frame-soft);
+        text-decoration: none;
+      }
+      nav a:hover {
+        color: #fff;
+      }
+      nav a[aria-current] {
+        color: #fff;
+        font-weight: 500;
+        background: var(--frame-pick);
+      }
+      nav hr {
+        height: 12px;
+        border: 0;
+      }
+      .menu {
+        display: none;
+        margin-left: auto;
+      }
+      main {
+        overflow: auto;
+        padding: 26px 36px 48px;
+      }
+      main > * {
+        max-width: 1320px;
+      }
+      .head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
+      }
+      h1 {
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .head p {
+        margin-top: 6px;
+        color: var(--soft);
+      }
+      .primary {
+        flex: none;
+        padding: 10px 18px;
+        border: 0;
+        border-radius: 6px;
+        font-weight: 500;
+        color: var(--on-action);
+        background: var(--action);
+      }
+      .bar {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 40px 0 10px;
+      }
+      h2 {
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .range {
+        display: flex;
+        gap: 2px;
+      }
+      .range button {
+        padding: 6px 11px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: none;
+        font-size: 14px;
+      }
+      .range [aria-pressed='true'] {
+        border-color: var(--control);
+        font-weight: 500;
+      }
+      .chart {
+        display: grid;
+        grid-template-columns: 180px minmax(0, 1fr);
+      }
+      .hours {
+        grid-column: 2;
+        position: relative;
+        height: 26px;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .hours span {
+        position: absolute;
+        transform: translateX(-50%);
+      }
+      .lane-name {
+        padding: 11px 16px 14px 0;
+        border-top: 1px solid var(--line);
+      }
+      .lane-name b {
+        display: block;
+        font-weight: 500;
+      }
+      .lane-name span {
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .lane-name .bad {
+        color: var(--red);
+        font-weight: 500;
+      }
+      .lane {
+        position: relative;
+        border-top: 1px solid var(--line);
+        background-image: linear-gradient(
+          90deg,
+          var(--line) 1px,
+          transparent 1px
+        );
+        background-size: calc(100% / 5.2) 100%;
+      }
+      .outage {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: var(--red-tint);
+      }
+      .tick {
+        position: absolute;
+        top: 13px;
+        width: 3px;
+        height: 16px;
+        border-radius: 1px;
+        background: var(--blue);
+      }
+      .run {
+        position: absolute;
+        height: 12px;
+      }
+      .run::before {
+        content: '';
+        position: absolute;
+        inset: 5px 0;
+        background: var(--c);
+      }
+      .run i {
+        position: absolute;
+        top: 2.5px;
+        width: 7px;
+        height: 7px;
+        margin-left: -3px;
+        border: 1.5px solid var(--red);
+        border-radius: 50%;
+        background: var(--ground);
+      }
+      .run i.ok,
+      .run i.end {
+        top: 0.5px;
+        width: 11px;
+        height: 11px;
+        margin-left: -5px;
+        border: 0;
+        background: var(--blue);
+      }
+      .run i.end {
+        border-radius: 1px;
+        background: var(--red);
+      }
+      .key {
+        grid-column: 2;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 22px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+        color: var(--soft);
+        font-size: 14px;
+      }
+      .key span {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .key i {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        font-size: 14px;
+        font-weight: 400;
+        color: var(--soft);
+      }
+      th,
+      td {
+        padding: 10px 0;
+        border-top: 1px solid var(--line);
+        text-align: right;
+      }
+      th {
+        border: 0;
+        padding-top: 0;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      td:first-child {
+        font-weight: 500;
+      }
+      @media (max-width: 1100px) {
+        .app {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto minmax(0, 1fr);
+        }
+        .frame {
+          flex-direction: row;
+          align-items: center;
+          gap: 14px;
+          padding: 10px 14px;
+        }
+        .frame nav,
+        .project small {
+          display: none;
+        }
+        .menu {
+          display: block;
+        }
+        main {
+          padding: 24px;
+        }
+      }
+      @media (max-width: 700px) {
+        main {
+          padding: 22px 16px 40px;
+        }
+        .head {
+          flex-direction: column;
+          gap: 16px;
+        }
+        h1 {
+          font-size: 24px;
+        }
+        .primary {
+          width: 100%;
+          min-height: 44px;
+        }
+        .chart {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .hours,
+        .key {
+          grid-column: 1;
+        }
+        .hours span:first-child {
+          transform: none;
+        }
+        .hours span:nth-child(even) {
+          display: none;
+        }
+        .lane {
+          border-top: 0;
+        }
+        .lane-name {
+          padding: 10px 0 6px;
+        }
+        .hide {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="review"></div>
+    <div class="app">
+      <div class="frame">
+        <div class="brand" id="brand"></div>
+        <button class="project">Orders<small>Demo shop</small></button>
+        <nav aria-label="Project">
+          <a href="#" aria-current="page">Overview</a>
+          <a href="#">Events</a>
+          <a href="a.html">Deliveries</a>
+          <a href="#">Replays</a>
+          <hr />
+          <a href="#">Endpoints</a>
+          <a href="#">API keys</a>
+          <a href="#">Settings</a>
+          <hr />
+          <a href="#">Members</a>
+          <a href="#">Audit log</a>
+        </nav>
+        <button class="menu">Menu</button>
+      </div>
+      <main>
+        <div class="head">
+          <div>
+            <h1 id="title"></h1>
+            <p data-result role="status" id="sum"></p>
+          </div>
+          <button class="primary" data-replay></button>
+        </div>
+        <div class="bar">
+          <h2>Deliveries over time</h2>
+          <div class="range" role="group" aria-label="Period">
+            <button aria-pressed="true">Hour</button
+            ><button aria-pressed="false">Day</button
+            ><button aria-pressed="false">Week</button>
+          </div>
+        </div>
+        <div class="chart" id="chart"></div>
+        <div class="bar"><h2>Endpoints</h2></div>
+        <table>
+          <thead>
+            <tr>
+              <th>URL</th>
+              <th>Delivered</th>
+              <th class="hide">Late</th>
+              <th>Failed</th>
+              <th class="hide">Typical response</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </main>
+    </div>
+    <script src="sample.js"></script>
+    <script>
+      const $ = (id) => document.querySelector(id);
+      $('#brand').innerHTML = `${LOGO}HookFlow`;
+      $('#title').textContent = `${failed.length} deliveries need you`;
+      $('#sum').textContent =
+        `The other ${deliveries.length - failed.length} arrived, ${recovered.length} of them late.`;
+      $('[data-replay]').textContent = `Send ${failed.length} again`;
+
+      const x = (t) => `${(((t - START) / (NOW - START)) * 100).toFixed(2)}%`;
+      const stats = Object.keys(ENDPOINTS).map((name) => {
+        const all = deliveries.filter((d) => d.endpoint === name);
+        const ms = all
+          .flatMap((d) => d.attempts)
+          .map((a) => a.ms)
+          .sort((a, b) => a - b);
+        return {
+          name,
+          all,
+          bad: all.filter((d) => d.state === 'failed').length,
+          late: all.filter(
+            (d) => d.state === 'delivered' && d.attempts.length > 1,
+          ).length,
+          typical: ms[Math.floor(ms.length / 2)],
+        };
+      });
+
+      function lane({ name, all, bad, late }) {
+        const misses = all
+          .flatMap((d) => d.attempts)
+          .filter((a) => !a.ok)
+          .map((a) => a.at);
+        const from = Math.min(...misses);
+        const lines = [];
+        const runs = all
+          .filter((d) => d.attempts.length > 1)
+          .reverse()
+          .map((d) => {
+            // A line is used again once the delivery on it has ended.
+            let i = lines.findIndex((end) => end + 60 < d.created);
+            if (i < 0) i = lines.length;
+            lines[i] = d.finished;
+            const length = d.finished - d.created;
+            return `<div class="run" style="left:${x(d.created)};width:${((length / (NOW - START)) * 100).toFixed(2)}%;top:${36 + i * 13}px;--c:var(--${d.state === 'failed' ? 'red' : 'blue'})">${d.attempts
+              .map(
+                (a, n) =>
+                  `<i class="${a.ok ? 'ok' : n === 4 ? 'end' : ''}" style="left:${((a.at - d.created) / length) * 100}%"></i>`,
+              )
+              .join('')}</div>`;
+          })
+          .join('');
+        return `<div class="lane-name"><b>${name}</b>${bad ? `<span class="bad">${bad} failed</span><span>, ${late} late</span>` : `<span>${late ? `${late} late` : 'All on time'}</span>`}</div>
+          <div class="lane" style="min-height:${46 + lines.length * 13}px">${bad ? `<div class="outage" style="left:${x(from)};width:${(((Math.max(...misses) - from) / (NOW - START)) * 100).toFixed(2)}%"></div>` : ''}${all
+            .filter((d) => d.attempts.length === 1)
+            .map((d) => `<div class="tick" style="left:${x(d.created)}"></div>`)
+            .join('')}${runs}</div>`;
+      }
+      $('#chart').innerHTML =
+        `<div class="hours">${[20, 30, 40, 50, 60, 70].map((m) => `<span style="left:${x(at(5, m))}">${clock(at(5, m), false)}</span>`).join('')}</div>${stats.map(lane).join('')}<div class="key"><span><i style="background:var(--blue);border-radius:1px;width:3px;height:16px"></i>Delivered at once</span><span><i style="border:1.5px solid var(--red)"></i>Attempt refused</span><span><i style="background:var(--blue)"></i>Delivered late</span><span><i style="background:var(--red);border-radius:1px"></i>Gave up</span></div>`;
+      $('#rows').innerHTML = stats
+        .map(
+          (s) =>
+            `<tr><td>${ENDPOINTS[s.name]}</td><td>${s.all.length - s.bad}</td><td class="hide">${s.late}</td><td${s.bad ? ' style="color:var(--red);font-weight:500"' : ''}>${s.bad}</td><td class="hide">${s.typical} ms</td></tr>`,
+        )
+        .join('');
+      replayButton(
+        `Send ${failed.length} again`,
+        `All ${failed.length} were sent again and accepted at 06:12.`,
+      );
+    </script>
+  </body>
+</html>

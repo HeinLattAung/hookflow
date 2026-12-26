@@ -16,7 +16,7 @@ Tests never touch the development data. They create a temporary PostgreSQL datab
 
 Both start the built API, worker and dashboard as real processes, on ports of their own ([stack.ts](../../tests/stack.ts)), so `pnpm dev` can keep running. Logs are in `tests/test-results/logs`.
 
-The browser tests cover: from registration to the first verified webhook, finding and replaying a failure, a retry that shows up by itself, sessions in several tabs, redirects after signing in, what a viewer may do, and the layout on a phone. A failed test leaves a trace to open with `playwright show-trace`. There are no automatic reruns: a test that only sometimes passes is a bug.
+The browser tests cover: from registration to the first verified webhook, finding and replaying a failure, a retry that shows up by itself, sessions in several tabs, the public page and its sample delivery, redirects after signing in, and what a viewer may do. `accessibility.spec.ts` opens every page at 375 and 1440 pixels, in light and dark, and checks it with axe-core. On the phone size it also checks that nothing is wider than the screen and that a finger can hit every control. A program finds only some of the problems, so a new page still needs a try with the keyboard alone. A failed test leaves a trace to open with `playwright show-trace`. There are no automatic reruns: a test that only sometimes passes is a bug.
 
 They found two bugs in the dashboard: the creator of a first project did not get the buttons to change it until a reload, and filter checkboxes jumped back while the page updated.
 

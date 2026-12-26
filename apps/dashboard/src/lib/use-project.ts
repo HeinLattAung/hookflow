@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 import { api } from './api';
-import type { Endpoint, Organization, Project, Role } from './types';
-
-const RANK: Record<Role, number> = {
-  viewer: 0,
-  developer: 1,
-  admin: 2,
-  owner: 3,
-};
+import { hasRole } from './roles';
+import type {
+  ApiKey,
+  Endpoint,
+  Organization,
+  Project,
+  Role,
+  User,
+} from './types';
 
 /** The project in the URL. The API checks every role again. */
 export function useProject() {
@@ -22,19 +23,31 @@ export function useProject() {
     queryKey: ['organizations'],
     queryFn: () => api<Organization[]>('/v1/organizations'),
   });
-  const role = organizations.data?.find(
+  const organization = organizations.data?.find(
     ({ id }) => id === project.data?.organizationId,
-  )?.role;
+  );
+  const role = organization?.role;
   return {
     projectId,
     path,
     project: project.data,
-    error: project.error ?? organizations.error,
+    organization,
+    /** Of both requests, for the frame. */
+    status: {
+      error: project.error ?? organizations.error,
+      isLoading: project.isLoading || organizations.isLoading,
+      isFetching: project.isFetching || organizations.isFetching,
+      refetch: () => Promise.all([project.refetch(), organizations.refetch()]),
+    },
     /** Undefined while loading. */
     role,
-    can: (required: Role) => role !== undefined && RANK[role] >= RANK[required],
+    can: (required: Role) => role !== undefined && hasRole(role, required),
   };
 }
+
+/** The signed-in user. */
+export const useUser = () =>
+  useQuery({ queryKey: ['me'], queryFn: () => api<User>('/v1/me') });
 
 export function useEndpoints() {
   const { projectId, path } = useProject();
@@ -44,8 +57,19 @@ export function useEndpoints() {
   });
   return {
     ...query,
+    /** False for a deleted one, which past deliveries still name. */
+    has: (id: string) => !!query.data?.some((endpoint) => endpoint.id === id),
     urlOf: (id: string) =>
       query.data?.find((endpoint) => endpoint.id === id)?.url ??
       (query.isPending ? '' : 'Deleted endpoint'),
   };
+}
+
+/** Their names and dates. The key itself is only shown when it is created. */
+export function useApiKeys() {
+  const { projectId, path } = useProject();
+  return useQuery({
+    queryKey: [projectId, 'api-keys'],
+    queryFn: () => api<ApiKey[]>(`${path}/api-keys`),
+  });
 }

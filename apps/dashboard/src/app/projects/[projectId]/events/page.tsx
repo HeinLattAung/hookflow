@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
-import { Events } from './events';
+import { NothingPicked } from '@/components/split';
 
 export const metadata: Metadata = { title: 'Events' };
 
 export default function Page() {
-  return <Events />;
+  return (
+    <NothingPicked title="Pick an event to see its data and where it went" />
+  );
 }

@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en" data-direction="b">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>B, Timetable - HookFlow design directions</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Semi+Condensed:wght@400;500;600;700&family=Spline+Sans+Mono&display=swap"
+    />
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      :root {
+        --font: 'Sofia Sans Semi Condensed', sans-serif;
+        --ink: #14261f;
+        --soft: #53655d;
+        --line: #d3dcd7;
+        --ground: #ffffff;
+        --tint: #eef3f0;
+        --green: #0d5a43;
+        --red: #cf3216;
+        --red-tint: #fdeee9;
+        --focus: #0d5a43;
+        --tip: #ff9d85;
+      }
+      body {
+        font-size: 17px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        flex: none;
+        padding: 0 28px;
+        color: #fff;
+        background: var(--green);
+        --focus: #fff;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      .top nav {
+        display: flex;
+        gap: 4px;
+      }
+      .top nav a {
+        padding: 15px 11px;
+        color: #cfe3da;
+        text-decoration: none;
+      }
+      .top nav a:hover {
+        color: #fff;
+      }
+      .top nav a[aria-current] {
+        color: #fff;
+        font-weight: 600;
+        box-shadow: inset 0 -4px #fff;
+      }
+      .top button {
+        margin-left: auto;
+        padding: 7px 13px;
+        border: 1px solid #6aa28e;
+        border-radius: 3px;
+        background: none;
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+      }
+      .title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 22px 28px 16px;
+      }
+      h1 {
+        font-size: 32px;
+        font-weight: 700;
+      }
+      .range {
+        display: flex;
+      }
+      .range button {
+        padding: 7px 14px;
+        border: 1px solid #93a59c;
+        margin-left: -1px;
+        background: none;
+      }
+      .range button:first-child {
+        border-radius: 3px 0 0 3px;
+      }
+      .range button:last-child {
+        border-radius: 0 3px 3px 0;
+      }
+      .range [aria-pressed='true'] {
+        color: #fff;
+        background: var(--ink);
+        border-color: var(--ink);
+      }
+      /* The signature: every delivery on one clock. */
+      .chart {
+        display: grid;
+        grid-template-columns: 218px minmax(0, 1fr);
+        padding: 0 28px;
+      }
+      .hours {
+        grid-column: 2;
+        position: relative;
+        height: 28px;
+      }
+      .hours span {
+        position: absolute;
+        transform: translateX(-50%);
+        font-weight: 600;
+      }
+      .lane-name {
+        padding: 11px 16px 11px 0;
+        border-top: 2px solid var(--ink);
+      }
+      .lane-name b {
+        display: block;
+        font-size: 19px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      .lane-name span {
+        color: var(--soft);
+      }
+      .lane-name .bad {
+        color: var(--red);
+        font-weight: 600;
+      }
+      .lane {
+        position: relative;
+        border-top: 2px solid var(--ink);
+        background-image: linear-gradient(
+          90deg,
+          var(--line) 1px,
+          transparent 1px
+        );
+        background-size: calc(100% / 5.2) 100%;
+      }
+      .outage {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: var(--red-tint);
+      }
+      .tick {
+        position: absolute;
+        top: 12px;
+        width: 3px;
+        height: 18px;
+        background: var(--green);
+      }
+      .run {
+        position: absolute;
+        height: 12px;
+        padding: 0;
+        border: 0;
+        background: none;
+      }
+      .run::before {
+        content: '';
+        position: absolute;
+        inset: 5px 0;
+        background: var(--c);
+      }
+      .run:hover::before,
+      .run[aria-pressed='true']::before {
+        inset: 3px 0;
+      }
+      .run i {
+        position: absolute;
+        top: 3px;
+        width: 7px;
+        height: 7px;
+        margin-left: -3px;
+        border: 1.5px solid var(--red);
+        border-radius: 50%;
+        background: #fff;
+      }
+      .run i.ok {
+        top: 1px;
+        width: 11px;
+        height: 11px;
+        margin-left: -5px;
+        border: 0;
+        background: var(--green);
+      }
+      .run i.end {
+        top: 1px;
+        width: 11px;
+        height: 11px;
+        margin-left: -5px;
+        border: 0;
+        border-radius: 0;
+        background: var(--red);
+      }
+      .key {
+        grid-column: 2;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 22px;
+        padding: 10px 0 0;
+        border-top: 1px solid var(--line);
+        color: var(--soft);
+        font-size: 16px;
+      }
+      .key span {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .key i {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+      }
+      .below {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+        gap: 44px;
+        padding: 26px 28px 48px;
+      }
+      h2 {
+        font-size: 22px;
+        font-weight: 700;
+      }
+      table {
+        width: 100%;
+        margin-top: 10px;
+        border-collapse: collapse;
+      }
+      th {
+        font-weight: 400;
+        color: var(--soft);
+        text-align: left;
+      }
+      th,
+      td {
+        padding: 8px 12px 8px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      tbody tr {
+        cursor: pointer;
+      }
+      tbody tr:hover {
+        background: var(--tint);
+      }
+      tbody tr[aria-selected='true'] {
+        background: #dbe8e1;
+      }
+      td:first-child,
+      th:first-child {
+        padding-left: 10px;
+      }
+      td button {
+        padding: 0;
+        border: 0;
+        background: none;
+        font-weight: 600;
+      }
+      .state {
+        font-weight: 600;
+        color: var(--red);
+      }
+      .state.ok {
+        color: var(--green);
+      }
+      .slip {
+        align-self: start;
+        border: 2px solid var(--ink);
+      }
+      .slip header {
+        padding: 14px 18px;
+        border-bottom: 2px solid var(--ink);
+      }
+      .slip header p {
+        color: var(--soft);
+      }
+      .slip td,
+      .slip th {
+        padding: 6px 10px;
+      }
+      .slip td:first-child,
+      .slip th:first-child {
+        padding-left: 18px;
+      }
+      .slip tbody tr {
+        cursor: auto;
+        background: none !important;
+      }
+      .slip table {
+        margin: 0;
+      }
+      .slip footer {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 14px 18px;
+      }
+      .primary {
+        flex: none;
+        min-width: 112px;
+        padding: 9px 18px;
+        border: 0;
+        border-radius: 3px;
+        font-weight: 600;
+        color: #fff;
+        background: var(--green);
+      }
+      .primary:disabled {
+        opacity: 0.6;
+      }
+      .menu {
+        display: none;
+      }
+      @media (max-width: 1000px) {
+        .top {
+          padding: 9px 16px;
+        }
+        .top nav {
+          display: none;
+        }
+        .top .menu {
+          display: block;
+          margin-left: 0;
+        }
+        .top {
+          gap: 12px;
+        }
+        .below {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 28px;
+          padding: 24px 16px 40px;
+        }
+        .slip {
+          order: -1;
+        }
+        .title,
+        .chart {
+          padding-inline: 16px;
+        }
+      }
+      @media (max-width: 700px) {
+        .title {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 12px;
+        }
+        .chart {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .hours,
+        .key {
+          grid-column: 1;
+        }
+        .hours span:first-child {
+          transform: none;
+        }
+        .hours span:nth-child(even) {
+          display: none;
+        }
+        .lane {
+          border-top: 0;
+        }
+        .lane-name {
+          padding: 8px 0 4px;
+        }
+        .hide {
+          display: none;
+        }
+        .primary {
+          min-height: 44px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="review"></div>
+    <div class="top">
+      <div class="brand" id="brand"></div>
+      <nav aria-label="Project">
+        <a href="#">Overview</a><a href="#">Events</a
+        ><a href="#" aria-current="page">Deliveries</a><a href="#">Replays</a
+        ><a href="#">Endpoints</a><a href="#">API keys</a
+        ><a href="#">Settings</a>
+      </nav>
+      <button>Orders</button>
+      <button class="menu">Menu</button>
+    </div>
+    <main>
+      <div class="title">
+        <h1>Deliveries this morning</h1>
+        <div class="range" role="group" aria-label="Period">
+          <button aria-pressed="true">Last hour</button
+          ><button aria-pressed="false">Day</button
+          ><button aria-pressed="false">Week</button>
+        </div>
+      </div>
+      <div class="chart" id="chart"></div>
+      <div class="below">
+        <section>
+          <h2>Needed more than one attempt</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Created</th>
+                <th>Event</th>
+                <th>Endpoint</th>
+                <th class="hide">Attempts</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </section>
+        <section class="slip" id="slip" aria-live="polite"></section>
+      </div>
+    </main>
+    <script src="sample.js"></script>
+    <script>
+      const $ = (id) => document.querySelector(id);
+      $('#brand').innerHTML = LOGO + 'HookFlow';
+      const x = (t) => `${(((t - START) / (NOW - START)) * 100).toFixed(2)}%`;
+      const late = [...failed, ...recovered];
+
+      function lane(name) {
+        const all = deliveries.filter((d) => d.endpoint === name);
+        const slow = all.filter((d) => d.attempts.length > 1).reverse();
+        const bad = all.filter((d) => d.state === 'failed').length;
+        const misses = all
+          .flatMap((d) => d.attempts)
+          .filter((a) => !a.ok)
+          .map((a) => a.at);
+        // A lane reuses a line once the delivery before it has ended.
+        const lines = [];
+        const lineOf = (d) => {
+          let i = lines.findIndex((end) => end + 60 < d.created);
+          if (i < 0) i = lines.length;
+          lines[i] = d.finished;
+          return i;
+        };
+        const runs = slow
+          .map((d) => {
+            const length = Math.max(d.finished - d.created, 1);
+            return `<button class="run" data-id="${d.id}" aria-label="${d.type}, created ${clock(d.created)}, ${d.state}" style="left:${x(d.created)};width:${((length / (NOW - START)) * 100).toFixed(2)}%;top:${36 + lineOf(d) * 13}px;--c:var(--${d.state === 'failed' ? 'red' : 'green'})">${d.attempts
+              .map(
+                (a, i) =>
+                  `<i class="${a.ok ? 'ok' : i === 4 ? 'end' : ''}" style="left:${((a.at - d.created) / length) * 100}%"></i>`,
+              )
+              .join('')}</button>`;
+          })
+          .join('');
+        const height = 44 + lines.length * 13;
+        return `<div class="lane-name"><b>${name}</b>${bad ? `<span class="bad">${bad} failed</span><span>, ${slow.length - bad} arrived late</span>` : `<span>${slow.length ? `${slow.length} arrived late` : 'All on time'}</span>`}</div>
+          <div class="lane" style="min-height:${height}px">${misses.length > 9 ? `<div class="outage" style="left:${x(Math.min(...misses))};width:${(((Math.max(...misses) - Math.min(...misses)) / (NOW - START)) * 100).toFixed(2)}%"></div>` : ''}${all
+            .filter((d) => d.attempts.length === 1)
+            .map((d) => `<div class="tick" style="left:${x(d.created)}"></div>`)
+            .join('')}${runs}</div>`;
+      }
+      $('#chart').innerHTML =
+        `<div class="hours">${[20, 30, 40, 50, 60, 70].map((m) => `<span style="left:${x(at(5, m))}">${clock(at(5, m), false)}</span>`).join('')}</div>${Object.keys(ENDPOINTS).map(lane).join('')}<div class="key"><span><i style="background:var(--green);border-radius:0;width:3px;height:16px"></i>Delivered at once</span><span><i style="border:1.5px solid var(--red)"></i>Attempt refused</span><span><i style="background:var(--green)"></i>Delivered late</span><span><i style="background:var(--red);border-radius:0"></i>Gave up</span></div>`;
+
+      $('#rows').innerHTML = late
+        .map(
+          (d) =>
+            `<tr data-id="${d.id}"><td><button>${clock(d.created)}</button></td><td>${d.type}</td><td>${d.endpoint}</td><td class="hide">${d.attempts.length}</td><td class="state ${d.state === 'failed' ? '' : 'ok'}">${d.state === 'failed' ? 'Failed' : `${span(d.finished - d.created)} late`}</td></tr>`,
+        )
+        .join('');
+
+      function show(d) {
+        document
+          .querySelectorAll('.run')
+          .forEach((r) =>
+            r.setAttribute('aria-pressed', String(r.dataset.id === d.id)),
+          );
+        document
+          .querySelectorAll('#rows tr')
+          .forEach((r) =>
+            r.setAttribute('aria-selected', String(r.dataset.id === d.id)),
+          );
+        $('#slip').innerHTML = `
+          <header><h2>${d.type} to ${d.endpoint}</h2><p>${d.order}, created ${clock(d.created)}</p></header>
+          <table><thead><tr><th>Attempt</th><th>Time</th><th>Waited</th><th>Answer</th></tr></thead><tbody>${d.attempts
+            .map(
+              (a, i) =>
+                `<tr><td>${i + 1}</td><td>${clock(a.at)}</td><td>${i ? span(a.at - d.attempts[i - 1].at) : ''}</td><td class="state ${a.ok ? 'ok' : ''}">${a.status} ${a.ok ? 'accepted' : 'refused'}</td></tr>`,
+            )
+            .join('')}</tbody></table>
+          <footer><button class="primary" data-replay>Send again</button><p data-result role="status">${d.state === 'failed' ? `Gave up after ${span(d.finished - d.created)}.` : 'Delivered. Nothing to do.'}</p></footer>`;
+        replayButton(
+          'Send again',
+          'Sent again at 06:12:03, accepted with 200.',
+        );
+      }
+      document.body.addEventListener('click', (event) => {
+        const id = event.target.closest('[data-id]')?.dataset.id;
+        if (id) show(deliveries.find((d) => d.id === id));
+      });
+      show(failed[1]);
+    </script>
+  </body>
+</html>

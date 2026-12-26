@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 import { ApiError, onSignOut, SignedOutError } from '@/lib/api';
+import { Toasts } from './toasts';
 
 function goToLogin(): void {
   if (window.location.pathname === '/login') return;
@@ -30,7 +31,10 @@ export function Providers({ children }: { children: ReactNode }) {
         queryCache: new QueryCache({ onError }),
         mutationCache: new MutationCache({ onError }),
         defaultOptions: {
+          // Otherwise a request waits in silence while the computer is offline.
+          mutations: { networkMode: 'always' },
           queries: {
+            networkMode: 'always',
             staleTime: 2000,
             // Trying again only helps if the API was unreachable or broken.
             retry: (count, error) =>
@@ -42,5 +46,9 @@ export function Providers({ children }: { children: ReactNode }) {
       }),
   );
   useEffect(() => onSignOut(goToLogin), []);
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <Toasts>{children}</Toasts>
+    </QueryClientProvider>
+  );
 }

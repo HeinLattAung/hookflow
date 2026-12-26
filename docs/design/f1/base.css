@@ -1,0 +1,100 @@
+/* Shared by the three directions: only the reset and the review bar. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  font: 400 15px/1.45 var(--font);
+  color: var(--ink);
+  background: var(--ground);
+  font-variant-numeric: tabular-nums;
+}
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+a {
+  color: inherit;
+}
+ul,
+ol {
+  list-style: none;
+  padding: 0;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  line-height: 1.2;
+}
+pre {
+  font:
+    400 13px/1.6 'Spline Sans Mono',
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.mark {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.mark path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.logo {
+  width: 22px;
+  height: 22px;
+}
+#review {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  font: 400 13px/1 system-ui;
+  color: #ddd;
+  background: #000;
+  white-space: nowrap;
+  overflow-x: auto;
+}
+#review b {
+  font-weight: 600;
+  margin-right: 8px;
+}
+#review a {
+  padding: 6px 8px;
+  border-radius: 4px;
+  text-decoration: none;
+}
+#review a[aria-current] {
+  color: #000;
+  background: #fff;
+}
+#review span {
+  margin-left: auto;
+  color: #aaa;
+}
+@media (max-width: 700px) {
+  #review b,
+  #review span {
+    display: none;
+  }
+}

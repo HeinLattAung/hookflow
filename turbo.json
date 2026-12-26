@@ -8,7 +8,13 @@
     },
     "build": {
       "dependsOn": ["^build", "generate"],
-      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**", "dist/**"]
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "!.next/dev/**",
+        "!.next/server/route-cache/**",
+        "dist/**"
+      ]
     },
     "lint": {
       "dependsOn": ["^build", "generate"]

@@ -1,104 +1,91 @@
 'use client';
 
-import {
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { TopBar } from '@/components/project-shell';
-import { Button, Dialog, Field, Heading, Notice, Panel } from '@/components/ui';
+import { Frame } from '@/components/frame';
+import { Field } from '@/components/forms';
+import { Dialog } from '@/components/overlays';
+import { Fetching } from '@/components/states';
+import { Button, Heading, Notice, Panel } from '@/components/ui';
 import { api } from '@/lib/api';
 import { slugFor } from '@/lib/format';
 import type { Organization, Project } from '@/lib/types';
+import { useWorkspaces } from '@/lib/use-workspaces';
 
 export function Projects() {
   const [creatingIn, setCreatingIn] = useState<Organization | 'new' | null>(
     null,
   );
-  const organizations = useQuery({
-    queryKey: ['organizations'],
-    queryFn: () => api<Organization[]>('/v1/organizations'),
-  });
-  const projects = useQueries({
-    queries: (organizations.data ?? []).map(({ id }) => ({
-      queryKey: ['organizations', id, 'projects'],
-      queryFn: () => api<Project[]>(`/v1/organizations/${id}/projects`),
-    })),
-  });
+  const { organizations, workspaces } = useWorkspaces();
   return (
-    <>
-      <TopBar />
-      <main className="mx-auto max-w-3xl px-4 py-7">
-        <Notice error={organizations.error} />
-        {organizations.data?.length === 0 && (
-          <div className="mx-auto max-w-sm">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Create your first project
-            </h1>
-            <p className="mt-1 mb-5 text-muted">
-              A project holds the endpoints, keys and events of one app. An
-              organization holds your projects and the people who can see them.
-            </p>
-            <CreateProject organization="new" />
-          </div>
-        )}
-        {!!organizations.data?.length && (
-          <>
-            <Heading title="Projects">
-              <Button onClick={() => setCreatingIn('new')}>
-                New organization
-              </Button>
-            </Heading>
-            <div className="space-y-8">
-              {organizations.data.map((organization, index) => (
-                <section key={organization.id}>
-                  <div className="mb-2 flex items-center justify-between">
-                    <h2 className="font-semibold">{organization.name}</h2>
-                    {['owner', 'admin'].includes(organization.role) && (
-                      <Button onClick={() => setCreatingIn(organization)}>
-                        New project
-                      </Button>
+    <Frame>
+      <Fetching query={organizations} />
+      {workspaces?.length === 0 && (
+        <div className="mx-auto max-w-sm">
+          <h1 className="text-title-phone font-semibold">
+            Create your first project
+          </h1>
+          <p className="mt-2 mb-6 text-soft">
+            A project holds the endpoints, keys and events of one app. An
+            organization holds your projects and the people who can see them.
+          </p>
+          <CreateProject organization="new" />
+        </div>
+      )}
+      {!!workspaces?.length && (
+        <>
+          <Heading title="Projects">
+            <Button onClick={() => setCreatingIn('new')}>
+              New organization
+            </Button>
+          </Heading>
+          <div className="space-y-10">
+            {workspaces.map(({ organization, projects }) => (
+              <section key={organization.id}>
+                <div className="mb-2 flex items-center justify-between">
+                  <h2 className="text-section font-semibold">
+                    {organization.name}
+                  </h2>
+                  {['owner', 'admin'].includes(organization.role) && (
+                    <Button onClick={() => setCreatingIn(organization)}>
+                      New project
+                    </Button>
+                  )}
+                </div>
+                <Fetching query={projects} />
+                <Panel>
+                  <ul className="divide-y divide-line border-y border-line">
+                    {projects.data?.map(({ id, name }) => (
+                      <li key={id}>
+                        <Link
+                          href={`/projects/${id}`}
+                          className="block px-3 py-3 font-medium hover:bg-tint"
+                        >
+                          {name}
+                        </Link>
+                      </li>
+                    ))}
+                    {projects.data?.length === 0 && (
+                      <li className="px-3 py-3 text-soft">No projects yet</li>
                     )}
-                  </div>
-                  <Notice error={projects[index]?.error ?? null} />
-                  <Panel>
-                    <ul className="divide-y divide-line">
-                      {projects[index]?.data?.map(({ id, name }) => (
-                        <li key={id}>
-                          <Link
-                            href={`/projects/${id}`}
-                            className="block px-4 py-3 font-medium hover:bg-page"
-                          >
-                            {name}
-                          </Link>
-                        </li>
-                      ))}
-                      {projects[index]?.data?.length === 0 && (
-                        <li className="px-4 py-3 text-muted">
-                          No projects yet
-                        </li>
-                      )}
-                    </ul>
-                  </Panel>
-                </section>
-              ))}
-            </div>
-          </>
-        )}
-        {creatingIn && (
-          <Dialog
-            title={creatingIn === 'new' ? 'New organization' : 'New project'}
-            onClose={() => setCreatingIn(null)}
-          >
-            <CreateProject organization={creatingIn} />
-          </Dialog>
-        )}
-      </main>
-    </>
+                  </ul>
+                </Panel>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+      {creatingIn && (
+        <Dialog
+          title={creatingIn === 'new' ? 'New organization' : 'New project'}
+          onClose={() => setCreatingIn(null)}
+        >
+          <CreateProject organization={creatingIn} />
+        </Dialog>
+      )}
+    </Frame>
   );
 }
 

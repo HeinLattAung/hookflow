@@ -3,8 +3,13 @@ import { createOrganization, createProject, register } from '../account.ts';
 import { API_URL } from '../stack.ts';
 import { expect, signIn, test } from './fixtures.ts';
 
+// One account for all, because the API limits how many one address can create.
+let user: Awaited<ReturnType<typeof register>>;
+test.beforeAll(async () => {
+  user = await register();
+});
+
 async function setUp(url: string) {
-  const user = await register();
   const organizationId = await createOrganization(user.token);
   const project = await createProject(user.token, organizationId, url);
   const hookflow = new HookFlow({ apiKey: project.key, baseUrl: API_URL });
@@ -22,26 +27,117 @@ test('a failed delivery is found, fixed and replayed', async ({
   await page.goto(`/projects/${projectId}`);
   await signIn(page, user);
   await page.getByRole('link', { name: 'See the failures' }).click();
-  await page
-    .getByRole('row', { name: /order.created/ })
-    .getByRole('link')
-    .click();
-  await expect(page.getByText('Attempt 1: refused with 404')).toBeVisible();
+  const rows = page
+    .getByRole('group', { name: 'Deliveries', exact: true })
+    .getByRole('link');
+  await rows.click();
+  const title = page.getByRole('heading', { level: 2, name: /^order.created/ });
+  await expect(title).toContainText('did not reach 127.0.0.1');
+  await expect(page.getByText('Refused with 404')).toBeVisible();
+  await expect(page.getByText('Check the URL of the endpoint')).toBeVisible();
   await expect(page.getByText('wrong path')).toBeVisible();
+  const failure = page.url();
 
-  receiver.answer = (response) => response.end('ok');
-  await page.getByRole('button', { name: 'Replay', exact: true }).click();
-  await expect(page.getByText(', by a replay')).toBeVisible();
-  await expect(page.getByText('Attempt 1: accepted with 200')).toBeVisible();
+  // Sent again and watched beside the list, without another page.
+  receiver.answer = (response) => response.end('fine now');
+  await page.getByRole('button', { name: 'Send again', exact: true }).click();
+  await expect(title).toContainText('order.created reached');
+  await expect(page.getByText('Accepted with 200')).toBeVisible();
+  await expect(page.getByText('fine now')).toBeVisible();
+  await expect(page).toHaveURL(/status=dead&latest=true&endpointId=/);
   expect(receiver.received).toHaveLength(2);
+  // The old failure needs nobody's attention any more, but stays in the log.
+  await expect(page.getByText('Nothing failed')).toBeVisible();
+  await page.getByLabel('Hide sent again').uncheck();
+  await expect(rows).toHaveCount(1);
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'All' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 
-  // The old failure stays in the log, but needs nobody's attention any more.
-  await page.getByRole('link', { name: 'Deliveries' }).click();
-  await expect(page.getByRole('row', { name: /order.created/ })).toHaveCount(2);
-  await page.getByLabel('Status').selectOption('Failed');
-  await expect(page.getByRole('row', { name: /order.created/ })).toHaveCount(1);
-  await page.getByLabel('Hide replayed').check();
-  await expect(page.getByText('No deliveries match')).toBeVisible();
+  await page.goto(failure);
+  await expect(page.getByText('It was sent again')).toContainText('delivered');
+  await page.getByRole('link', { name: 'See the newest delivery' }).click();
+  await expect(title).toContainText('order.created reached');
+});
+
+test('from a failure to sent again with the keyboard alone', async ({
+  page,
+  receiver,
+}) => {
+  receiver.answer = (response) => response.writeHead(400).end();
+  const { projectId, user, hookflow } = await setUp(receiver.url);
+  for (const eventType of ['order.created', 'order.paid', 'order.shipped']) {
+    await hookflow.sendEvent({ eventType, data: {} });
+  }
+  await page.goto(`/projects/${projectId}/deliveries?status=dead&latest=true`);
+  await signIn(page, user);
+  const title = (type: string) =>
+    page.getByRole('heading', { level: 2, name: `${type} did not reach` });
+  const newest = page.getByRole('link', { name: /^order.shipped/ });
+  await newest.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(title('order.paid')).toBeVisible();
+  await page.keyboard.press('ArrowDown'); // the details follow
+  await expect(title('order.created')).toBeVisible();
+  await page.keyboard.press('Home');
+  await expect(title('order.shipped')).toBeVisible();
+  // Rows are one stop, so the details come right after them.
+  receiver.answer = (response) => response.end('ok');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { name: 'order.shipped reached' }),
+  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Details' })).toBeFocused();
+});
+
+test('on a phone, details have a way back to the same row', async ({
+  page,
+  receiver,
+}) => {
+  receiver.answer = (response) => response.writeHead(400).end();
+  await page.setViewportSize({ width: 375, height: 600 });
+  const { projectId, user, hookflow } = await setUp(receiver.url);
+  for (let id = 1; id <= 12; id++) {
+    await hookflow.sendEvent({ eventType: `order.number${id}`, data: {} });
+  }
+  await page.goto(`/projects/${projectId}/deliveries`);
+  await signIn(page, user);
+  await page.getByRole('button', { name: 'Failed', exact: true }).click();
+  const row = page.getByRole('link', { name: /^order.number1 / });
+  await row.click();
+  const title = page.getByRole('heading', {
+    level: 2,
+    name: /^order.number1 /,
+  });
+  await expect(title).toBeInViewport();
+  await expect(row).toBeHidden();
+  await page.getByRole('link', { name: 'All deliveries' }).click();
+  await expect(page).toHaveURL(/deliveries\?status=dead&latest=true$/);
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
+});
+
+test('many failures are sent again together', async ({ page, receiver }) => {
+  receiver.answer = (response) => response.writeHead(400).end();
+  const { projectId, user, hookflow } = await setUp(receiver.url);
+  for (const eventType of ['order.created', 'order.paid']) {
+    await hookflow.sendEvent({ eventType, data: {} });
+  }
+  await expect.poll(() => receiver.received.length).toBe(2);
+  await page.goto(`/projects/${projectId}/deliveries?status=dead&latest=true`);
+  await signIn(page, user);
+  receiver.answer = (response) => response.end('ok');
+  const send = { name: 'Send failures again' };
+  await page.getByRole('button', send).click();
+  await page.getByRole('dialog').getByRole('button', send).click();
+  await expect(page.getByText('are being sent again')).toBeVisible();
+  await expect(page.getByText('Nothing failed')).toBeVisible();
+  expect(receiver.received).toHaveLength(4);
 });
 
 test('a temporary failure is retried while the page is open', async ({
@@ -57,17 +153,15 @@ test('a temporary failure is retried while the page is open', async ({
 
   await page.goto(`/projects/${projectId}/deliveries`);
   await signIn(page, user);
-  await page
-    .getByRole('row', { name: /order.paid/ })
-    .getByRole('link')
-    .click();
-  await expect(page.getByText('Attempt 1: refused with 503')).toBeVisible();
-  await expect(page.getByText(/^Next attempt/)).toBeVisible();
+  await page.getByRole('link', { name: /order.paid/ }).click();
+  await expect(page.getByText('Refused with 503')).toBeVisible();
+  await expect(page.getByText(/^Attempt 2 is due/)).toBeVisible();
   // The first wait is 5 to 7.5 seconds.
-  await expect(page.getByText('Attempt 2: accepted with 200')).toBeVisible({
+  await expect(page.getByText('Accepted with 200')).toBeVisible({
     timeout: 15_000,
   });
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(
-    'Delivered',
-  );
+  await expect(page.getByText(/^Accepted on attempt 2, after/)).toBeVisible();
+  // Every attempt keeps its own answer.
+  await page.getByRole('button', { name: /^Attempt 1/ }).click();
+  await expect(page.getByText('busy')).toBeVisible();
 });

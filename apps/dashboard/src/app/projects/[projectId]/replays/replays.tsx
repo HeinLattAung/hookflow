@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { statusText } from '@/components/delivery-status';
 import { ReplayFailures } from '@/components/replay-failures';
+import { Fetching } from '@/components/states';
 import {
   Button,
   Empty,
@@ -34,7 +35,7 @@ export function Replays() {
       <Heading title="Replays">
         <ReplayFailures />
       </Heading>
-      <Notice error={replays.error} />
+      <Fetching query={replays} />
       {replays.rows && (
         <Panel>
           {replays.rows.length === 0 ? (
@@ -43,7 +44,7 @@ export function Replays() {
               here once it works again.
             </Empty>
           ) : (
-            <ul className="divide-y divide-line">
+            <ul className="divide-y divide-line border-y border-line">
               {replays.rows.map((replay, index) => (
                 <ReplayItem
                   key={replay.id}
@@ -90,13 +91,13 @@ function ReplayItem({
     number,
   ][];
   return (
-    <li className="px-4 py-3">
+    <li className="px-3 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <p className="min-w-0 break-words">
           {deliveryId ? (
             <Link
               href={`/projects/${projectId}/deliveries/${deliveryId}`}
-              className="font-medium underline"
+              className="tap font-medium underline"
             >
               One delivery
             </Link>
@@ -106,7 +107,7 @@ function ReplayItem({
               {endpointId ? urlOf(endpointId) : 'all endpoints'}
             </span>
           )}
-          <span className="ml-3 text-sm text-muted">
+          <span className="ml-3 text-small text-soft">
             <Time value={replay.createdAt} />
           </span>
         </p>
@@ -116,7 +117,7 @@ function ReplayItem({
       </div>
       {open && detail.error && <Notice error={detail.error} />}
       {open && detail.data && (
-        <p className="mt-1 text-sm text-muted">
+        <p className="mt-1 text-small text-soft">
           {STATUS[detail.data.status]}
           {': '}
           {results.length > 0

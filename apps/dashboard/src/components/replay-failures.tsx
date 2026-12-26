@@ -1,27 +1,35 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useEndpoints, useProject } from '@/lib/use-project';
-import { Button, Dialog, Field, Notice, Select } from './ui';
+import { Field, Select } from './forms';
+import { Actions, Dialog } from './overlays';
+import { toast } from './toasts';
+import { Button, Notice } from './ui';
 
 /** Sends every failed delivery again that nobody has replayed yet. */
-export function ReplayFailures({ endpointId = '' }: { endpointId?: string }) {
+export function ReplayFailures({
+  endpointId = '',
+  text = 'Send failures again',
+}: {
+  endpointId?: string;
+  text?: string;
+}) {
   const { projectId, path, can } = useProject();
   const endpoints = useEndpoints();
   const queries = useQueryClient();
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [endpoint, setEndpoint] = useState(endpointId);
   const replay = useMutation({
     mutationFn: (body: object) =>
       api(`${path}/replays`, { method: 'POST', body }),
     onSuccess: async () => {
+      // Not the lists of deliveries: the worker needs a moment to add them.
       await queries.invalidateQueries({ queryKey: [projectId, 'replays'] });
       setOpen(false);
-      router.push(`/projects/${projectId}/replays`);
+      toast('The failures are being sent again. Replays shows how it goes.');
     },
   });
   if (!can('developer')) return null;
@@ -34,10 +42,10 @@ export function ReplayFailures({ endpointId = '' }: { endpointId?: string }) {
           setOpen(true);
         }}
       >
-        Replay failures
+        {text}
       </Button>
       {open && (
-        <Dialog title="Replay failures" onClose={() => setOpen(false)}>
+        <Dialog title="Send failures again" onClose={() => setOpen(false)}>
           <form
             className="space-y-4"
             onSubmit={(event) => {
@@ -51,9 +59,9 @@ export function ReplayFailures({ endpointId = '' }: { endpointId?: string }) {
               });
             }}
           >
-            <p className="text-muted">
-              Every failed delivery that was not replayed before is sent again.
-              Fix the receiver first.
+            <p className="text-soft">
+              Every failed delivery that was not sent again yet is sent now. Fix
+              the receiver first.
             </p>
             <Select
               label="Endpoint"
@@ -73,12 +81,12 @@ export function ReplayFailures({ endpointId = '' }: { endpointId?: string }) {
               hint="Leave it empty for all event types."
             />
             <Notice error={replay.error} />
-            <div className="flex justify-end gap-2">
+            <Actions>
               <Button onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" kind="primary" busy={replay.isPending}>
-                Replay failures
+                Send failures again
               </Button>
-            </div>
+            </Actions>
           </form>
         </Dialog>
       )}
