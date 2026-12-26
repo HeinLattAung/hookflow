@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+rule_files:
+  - alerts.yml
+
+# The apps run on this computer, outside Docker.
+scrape_configs:
+  - job_name: hookflow-api
+    static_configs:
+      - targets: ['host.docker.internal:9464']
+  - job_name: hookflow-worker
+    static_configs:
+      - targets: ['host.docker.internal:9465']

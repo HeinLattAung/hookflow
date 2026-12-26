@@ -1,6 +1,11 @@
 'use client';
 
-import { useMutation, useQueries, useQuery } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -103,6 +108,7 @@ function CreateProject({
   organization: Organization | 'new';
 }) {
   const router = useRouter();
+  const queries = useQueryClient();
   // Kept, so trying again after an error does not create a second one.
   const [organizationId, setOrganizationId] = useState(
     organization === 'new' ? null : organization.id,
@@ -124,7 +130,11 @@ function CreateProject({
         body: { name, slug: slugFor(name) },
       });
     },
-    onSuccess: ({ id }) => router.push(`/projects/${id}`),
+    onSuccess: async ({ id }) => {
+      // The project page reads the user's role from here.
+      await queries.invalidateQueries({ queryKey: ['organizations'] });
+      router.push(`/projects/${id}`);
+    },
   });
   return (
     <form

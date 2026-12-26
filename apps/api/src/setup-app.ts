@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import { MetricsService } from './metrics/metrics.service.js';
 
 /** The events route needs the exact bytes that were sent. */
 export const APP_OPTIONS = { rawBody: true };
@@ -13,6 +14,7 @@ export const APP_OPTIONS = { rawBody: true };
 export function setupApp(app: NestExpressApplication): void {
   const config = app.get<ConfigService<ApiEnv, true>>(ConfigService);
 
+  app.use(app.get(MetricsService).measure);
   // Decides which address request.ip is, for rate limits and the audit log.
   app.set('trust proxy', config.get('TRUST_PROXY_HOPS', { infer: true }));
   app.use(helmet());

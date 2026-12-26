@@ -1,0 +1,79 @@
+# Run with: pnpm monitoring:check
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 30s
+
+tests:
+  - name: a healthy system is silent
+    interval: 30s
+    input_series:
+      - series: 'up{job="hookflow-api"}'
+        values: '1x40'
+      - series: hookflow_postgres_up
+        values: '1x40'
+      - series: hookflow_redis_up
+        values: '1x40'
+      - series: hookflow_outbox_oldest_due_seconds
+        values: '0.4x40'
+      - series: 'hookflow_deliveries_recovered_total{lost="worker"}'
+        values: '0x40'
+      - series: 'hookflow_http_request_duration_seconds_count{status="202"}'
+        values: '0+3000x40'
+      - series: 'hookflow_http_request_duration_seconds_count{status="500"}'
+        values: '0+3x40'
+      - series: 'hookflow_first_attempt_delay_seconds_bucket{le="1"}'
+        values: '0+100x40'
+      - series: 'hookflow_first_attempt_delay_seconds_bucket{le="+Inf"}'
+        values: '0+100x40'
+    promql_expr_test:
+      - expr: count(ALERTS) or vector(0)
+        eval_time: 20m
+        exp_samples: [{ labels: '{}', value: 0 }]
+
+  - name: outages, after a minute and not before
+    interval: 30s
+    input_series:
+      - series: 'up{job="hookflow-worker"}'
+        values: '1x10 0x10'
+      - series: 'hookflow_postgres_up{instance="a"}'
+        values: '0x20'
+      - series: 'hookflow_postgres_up{instance="b"}' # one worker still can
+        values: '1x20'
+      - series: hookflow_redis_up
+        values: '1x10 0x10'
+      - series: hookflow_outbox_oldest_due_seconds
+        values: '0x10 90x10'
+    promql_expr_test:
+      - expr: count(ALERTS{alertstate="firing"}) or vector(0)
+        eval_time: 6m
+        exp_samples: [{ labels: '{}', value: 0 }]
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 7m
+        exp_samples:
+          - { labels: '{alertname="ProcessDown"}', value: 1 }
+          - { labels: '{alertname="RedisUnreachable"}', value: 1 }
+          - { labels: '{alertname="OutboxStuck"}', value: 1 }
+
+  - name: errors, slow deliveries and crashes
+    interval: 30s
+    input_series:
+      - series: 'hookflow_http_request_duration_seconds_count{status="202"}'
+        values: '0+90x40'
+      - series: 'hookflow_http_request_duration_seconds_count{status="503"}'
+        values: '0+10x40'
+      - series: 'hookflow_first_attempt_delay_seconds_bucket{le="30"}'
+        values: '0+90x40'
+      - series: 'hookflow_first_attempt_delay_seconds_bucket{le="60"}'
+        values: '0+100x40'
+      - series: 'hookflow_first_attempt_delay_seconds_bucket{le="+Inf"}'
+        values: '0+100x40'
+      - series: 'hookflow_deliveries_recovered_total{lost="worker"}'
+        values: '0x10 5x30'
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 15m
+        exp_samples:
+          - { labels: '{alertname="ApiErrors"}', value: 1 }
+          - { labels: '{alertname="DeliveriesSlow"}', value: 1 }
+          - { labels: '{alertname="WorkersCrashing"}', value: 1 }

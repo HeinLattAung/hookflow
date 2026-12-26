@@ -16,6 +16,7 @@ import { EndpointsService } from './endpoints/endpoints.service.js';
 import { EventsController } from './events/events.controller.js';
 import { EventsService } from './events/events.service.js';
 import { HealthController } from './health/health.controller.js';
+import { MetricsService } from './metrics/metrics.service.js';
 import { MembersService } from './organizations/members.service.js';
 import { OrganizationsController } from './organizations/organizations.controller.js';
 import { OrganizationsService } from './organizations/organizations.service.js';
@@ -47,6 +48,7 @@ import { ReplaysService } from './replays/replays.service.js';
     AuditController,
   ],
   providers: [
+    MetricsService,
     OrganizationsService,
     MembersService,
     ProjectsService,

@@ -5,6 +5,8 @@ import { ConfigModule } from '@nestjs/config';
 import { PrismaService } from './database/prisma.service.js';
 import { DeliveryService } from './delivery/delivery.service.js';
 import { DeliveryWorker } from './delivery/delivery-worker.js';
+import { MetricsService } from './metrics/metrics.service.js';
+import { SystemMetrics } from './metrics/system-metrics.js';
 import { DeliveryQueue } from './outbox/delivery-queue.js';
 import { OutboxPublisher } from './outbox/outbox-publisher.js';
 import { KeyRotationService } from './recovery/key-rotation.service.js';
@@ -21,6 +23,8 @@ import { ReplayService } from './replay/replay.service.js';
   ],
   providers: [
     PrismaService,
+    MetricsService,
+    SystemMetrics,
     DeliveryQueue,
     OutboxPublisher,
     DeliveryService,

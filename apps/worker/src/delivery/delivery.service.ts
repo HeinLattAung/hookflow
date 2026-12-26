@@ -8,6 +8,7 @@ import {
 } from '@hookflow/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { MetricsService } from '../metrics/metrics.service.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { isSuccess, retryDelayMs } from './retry-policy.js';
 import { type AttemptResult, sendWebhook } from './send-webhook.js';
@@ -24,6 +25,8 @@ interface ClaimedRow {
   eventId: string;
   eventType: string;
   createdAt: Date;
+  /** Milliseconds since the delivery was created, by the clock of PostgreSQL. */
+  ageMs: number;
   /** The exact JSON text the customer sent. */
   data: string;
 }
@@ -38,6 +41,7 @@ export class DeliveryService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly metrics: MetricsService,
     config: ConfigService<WorkerEnv, true>,
   ) {
     this.keyring = SecretKeyring.fromConfig(config);
@@ -51,6 +55,10 @@ export class DeliveryService {
   async deliver(job: DeliveryJob, timeoutMs = TIMEOUT_MS): Promise<void> {
     const claim = await this.claim(job);
     if (!claim) return;
+    // Retries wait on purpose, so they say nothing about how busy we are.
+    if (claim.attemptNumber === 1) {
+      this.metrics.firstAttemptDelay.observe(Math.max(claim.ageMs, 0) / 1000);
+    }
 
     const timestamp = Math.floor(Date.now() / 1000);
     const body = webhookBody(claim);
@@ -78,7 +86,24 @@ export class DeliveryService {
       this.logger.warn(
         `Delivery ${job.deliveryId}: attempt ${claim.attemptNumber} finished too late, its result was dropped`,
       );
+      return;
     }
+    this.metrics.webhookDuration.observe((result.durationMs ?? 0) / 1000);
+    this.count(claim.attemptNumber, result);
+  }
+
+  /** Call it after the transaction, so a rollback is not counted. */
+  count(attemptNumber: number, result: AttemptResult): void {
+    const outcome = isSuccess(result)
+      ? 'succeeded'
+      : retryDelayMs(attemptNumber, result) === null
+        ? 'dead'
+        : 'retry';
+    const reason =
+      'errorCode' in result
+        ? result.errorCode
+        : `${Math.floor(result.responseStatus / 100)}xx`;
+    this.metrics.attempts.inc({ outcome, reason });
   }
 
   /**
@@ -108,6 +133,7 @@ export class DeliveryService {
         RETURNING d.status::text, d.attempt_count AS "attemptNumber",
           d.endpoint_id AS "endpointId", target.url, e.id AS "eventId",
           e.event_type AS "eventType", e.created_at AS "createdAt",
+          (extract(epoch FROM now() - d.created_at) * 1000)::float8 AS "ageMs",
           e.payload::text AS data`;
       if (row?.status !== 'processing') return null;
 

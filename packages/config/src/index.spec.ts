@@ -53,6 +53,17 @@ describe('environment validation', () => {
     expect(run).not.toThrow(/hunter2/);
   });
 
+  it('gives each process its own metrics port, closed to other computers', () => {
+    expect(parseApiEnv(valid)).toMatchObject({
+      METRICS_HOST: '127.0.0.1',
+      API_METRICS_PORT: 9464,
+    });
+    expect(parseWorkerEnv(valid)).toMatchObject({
+      METRICS_HOST: '127.0.0.1',
+      WORKER_METRICS_PORT: 9465,
+    });
+  });
+
   it('does not pass API-only secrets to the worker', () => {
     expect(parseWorkerEnv(valid)).not.toHaveProperty('JWT_ACCESS_SECRET');
   });

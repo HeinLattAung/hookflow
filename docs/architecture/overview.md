@@ -1,6 +1,6 @@
 # Architecture
 
-This is the target design. The process layout, infrastructure, [database schema](database.md), [authentication](authentication.md), [event ingestion](ingestion.md) and [delivery](delivery.md) with [retries, replay and crash recovery](reliability.md) exist today, with these [security](security.md) measures. People use the [dashboard](dashboard.md), and applications the [Node.js SDK](../../packages/sdk/README.md).
+This is the target design. The process layout, infrastructure, [database schema](database.md), [authentication](authentication.md), [event ingestion](ingestion.md) and [delivery](delivery.md) with [retries, replay and crash recovery](reliability.md) exist today, with these [security](security.md) measures. People use the [dashboard](dashboard.md), and applications the [Node.js SDK](../../packages/sdk/README.md). Prometheus and Grafana [watch over it](observability.md).
 
 ```mermaid
 flowchart TD

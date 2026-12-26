@@ -1,0 +1,46 @@
+# Testing
+
+| Command             | Runs                                                             | Needs                |
+| ------------------- | ---------------------------------------------------------------- | -------------------- |
+| `pnpm check`        | Formatting, lint, types, unit, API and integration tests, builds | `pnpm infra:up`      |
+| `pnpm test:browser` | The main flows in a real browser                                 | also Chromium, below |
+| `pnpm test:load`    | Events at a fixed rate, and a check that each one arrived        | also Docker, for k6  |
+
+```bash
+pnpm --filter @hookflow/system-tests exec playwright install --only-shell chromium
+```
+
+Tests never touch the development data. They create a temporary PostgreSQL database and use Redis databases 13 to 15.
+
+## Browser and load tests
+
+Both start the built API, worker and dashboard as real processes, on ports of their own ([stack.ts](../../tests/stack.ts)), so `pnpm dev` can keep running. Logs are in `tests/test-results/logs`.
+
+The browser tests cover: from registration to the first verified webhook, finding and replaying a failure, a retry that shows up by itself, sessions in several tabs, redirects after signing in, what a viewer may do, and the layout on a phone. A failed test leaves a trace to open with `playwright show-trace`. There are no automatic reruns: a test that only sometimes passes is a bug.
+
+They found two bugs in the dashboard: the creator of a first project did not get the buttons to change it until a reload, and filter checkboxes jumped back while the page updated.
+
+The load test compares three numbers: the events that the API accepted, those in PostgreSQL, and those that the receiver got. It fails if one is missing, if a request fails, or if 5% of requests take over 100 ms.
+
+## Results under load
+
+On 2026-12-26, on an Apple laptop with 10 cores assigned to Docker. The API, one worker, PostgreSQL, Redis, k6 and the receiver shared the machine. The receiver took 20 to 80 ms to answer.
+
+|                                    | 200 events/s, 20 s | 400 events/s, 40 s, worker killed halfway |
+| ---------------------------------- | ------------------ | ----------------------------------------- |
+| Accepted                           | 4,001              | 16,001                                    |
+| **Lost**                           | **0**              | **0**                                     |
+| Delivered more than once           | 0                  | 18                                        |
+| Time to accept, median / 95% / 99% | 3.4 / 5.0 / 6.9 ms | 3.9 / 7.5 / 16.7 ms                       |
+| Wait before sending, median / 95%  | 0.4 / 0.5 s        | 2.8 / 4.3 s                               |
+
+- The 18 duplicates were being sent when the worker was killed. HookFlow cannot know whether they arrived, so it sends them again: [at least once](reliability.md#at-least-once).
+- One worker sent about 300 webhooks a second. It sends 20 at a time, so slower receivers mean fewer. At 400 events a second its queue grew; that is when to add a worker.
+- The wait at 200 events a second is mostly the outbox being read twice a second.
+- These are short runs on one laptop. They do not show what happens after days, or with millions of stored events.
+
+## CI
+
+[ci.yml](../../.github/workflows/ci.yml) runs all of this on GitHub for every pull request and push to `main`. The load test is small there and kills the worker, because shared runners are too slow to say anything about speed.
+
+The workflow has not run on GitHub yet, because the repository has no remote. Its commands passed on 2026-12-26 in a clean copy on Linux with Node 24, except the ones that manage Docker containers.

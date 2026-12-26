@@ -1,18 +1,24 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { startTransition, useOptimistic } from 'react';
 
 /** Filters live in the URL, so a filtered page can be reloaded and shared. */
 export function useFilters<K extends string>(...names: K[]) {
-  const search = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  // Shows a change at once. Otherwise a checkbox jumps back until the URL follows.
+  const [search, setSearch] = useOptimistic(useSearchParams().toString());
+  const current = new URLSearchParams(search);
   const filters = Object.fromEntries(
-    names.map((name) => [name, search.get(name) ?? '']),
+    names.map((name) => [name, current.get(name) ?? '']),
   ) as Record<K, string>;
   const set = (name: K, value: string) => {
     const next = new URLSearchParams(search);
     if (value) next.set(name, value);
     else next.delete(name);
-    router.replace(next.size ? `${pathname}?${next}` : pathname);
+    startTransition(() => {
+      setSearch(next.toString());
+      router.replace(next.size ? `${pathname}?${next}` : pathname);
+    });
   };
   return { filters, set, isFiltered: names.some((name) => filters[name]) };
 }

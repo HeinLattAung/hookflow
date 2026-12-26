@@ -57,6 +57,13 @@ export class DeliveryQueue implements OnApplicationShutdown {
     return this.redis.status === 'ready';
   }
 
+  /** How many jobs wait for a worker, or are with one. */
+  async counts(): Promise<Record<string, number>> {
+    // BullMQ would wait for as long as the outage lasts.
+    if (!this.isReady) throw new Error('Redis is not ready');
+    return this.queue.getJobCounts('waiting', 'active', 'delayed');
+  }
+
   /** BullMQ ignores a job id it already holds, so publishing twice is harmless. */
   async publish(rows: OutboxRow[]): Promise<void> {
     await this.queue.addBulk(

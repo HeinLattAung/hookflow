@@ -14,7 +14,8 @@ Webhook delivery platform, built as a portfolio project for full stack and backe
 
 ## Working here
 
-- `pnpm check` must pass before a commit.
+- `pnpm check` must pass before a commit. After changing the dashboard or a delivery path, also run `pnpm test:browser` or `pnpm test:load --crash`.
+- Metric labels never hold IDs, URLs or client input. Read `docs/architecture/observability.md` before adding metrics.
 - Nest 12 is ESM only: relative imports end in `.js`, tests use Vitest (`vi.fn()`). Its docs are indexed at https://docs.nestjs.com/llms.txt.
 - For Next.js, follow `apps/dashboard/AGENTS.md`.
 - Every route with `:organizationId` or `:projectId` needs `@RequireRole()`. Read `docs/architecture/authentication.md` before adding routes.

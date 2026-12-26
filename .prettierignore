@@ -6,3 +6,5 @@ coverage
 next-env.d.ts
 apps/dashboard/AGENTS.md
 packages/database/src/generated
+playwright-report
+test-results

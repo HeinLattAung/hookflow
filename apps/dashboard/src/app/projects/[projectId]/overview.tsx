@@ -27,14 +27,14 @@ export function Overview() {
         `${path}/analytics?range=${range}&utcOffset=${utcOffset}`,
       );
     },
-    refetchInterval: 10_000,
+    refetchInterval: 5000,
     placeholderData: keepPreviousData,
   });
   const failures = useQuery({
     queryKey: [projectId, 'deliveries', 'open-failures'],
     queryFn: () =>
       api<Page<Delivery>>(`${path}/deliveries?status=dead&latest=true&limit=1`),
-    refetchInterval: 10_000,
+    refetchInterval: 5000,
   });
 
   const newest = useQuery({

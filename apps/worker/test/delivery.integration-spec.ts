@@ -14,6 +14,7 @@ import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { PrismaService } from '../src/database/prisma.service.js';
+import { MetricsService } from '../src/metrics/metrics.service.js';
 import { DeliveryService } from '../src/delivery/delivery.service.js';
 import { DeliveryWorker } from '../src/delivery/delivery-worker.js';
 import { DeliveryQueue } from '../src/outbox/delivery-queue.js';
@@ -29,7 +30,8 @@ import {
 
 describe('delivery', () => {
   const prisma = new PrismaService(config);
-  const service = new DeliveryService(prisma, config);
+  const metrics = new MetricsService();
+  const service = new DeliveryService(prisma, metrics, config);
 
   // A receiver on this computer. Each test decides how it answers.
   let answer: RequestListener;
@@ -250,6 +252,7 @@ describe('delivery', () => {
   describe('private addresses', () => {
     const strict = new DeliveryService(
       prisma,
+      metrics,
       new ConfigService<never, true>({
         ...env,
         ALLOW_PRIVATE_ENDPOINTS: false,
@@ -406,13 +409,38 @@ describe('delivery', () => {
       ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     });
     await expect(
-      new DeliveryService(prisma, wrongKey).deliver(job),
+      new DeliveryService(prisma, metrics, wrongKey).deliver(job),
     ).rejects.toThrow();
     expect(received).toHaveLength(0);
     expect(await read(job)).toMatchObject({
       status: 'pending',
       attemptCount: 0,
     });
+  });
+
+  it('counts attempts by result, and only times the first one', async () => {
+    metrics.registry.resetMetrics();
+    const { job } = await createDelivery();
+    answer = (_, response) => response.writeHead(503).end();
+    await service.deliver(job);
+    await prisma.eventDelivery.updateMany({
+      where: { id: job.deliveryId },
+      data: { nextAttemptAt: aMomentAgo() },
+    });
+    answer = (_, response) => response.end('ok');
+    await service.deliver(job);
+    const other = await createDelivery();
+    answer = (_, response) => response.writeHead(404).end();
+    await service.deliver(other.job);
+
+    expect((await metrics.attempts.get()).values).toEqual([
+      { labels: { outcome: 'retry', reason: '5xx' }, value: 1 },
+      { labels: { outcome: 'succeeded', reason: '2xx' }, value: 1 },
+      { labels: { outcome: 'dead', reason: '4xx' }, value: 1 },
+    ]);
+    const text = await metrics.registry.metrics();
+    expect(text).toContain('hookflow_webhook_duration_seconds_count 3');
+    expect(text).toContain('hookflow_first_attempt_delay_seconds_count 2');
   });
 
   it('goes through the queue, survives our own errors, and finishes before stopping', async () => {

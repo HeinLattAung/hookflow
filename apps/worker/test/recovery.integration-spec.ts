@@ -4,6 +4,7 @@ import { SecretKeyring } from '@hookflow/shared';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { DeliveryService } from '../src/delivery/delivery.service.js';
+import { MetricsService } from '../src/metrics/metrics.service.js';
 import { RecoveryService } from '../src/recovery/recovery.service.js';
 import { ReplayService } from '../src/replay/replay.service.js';
 import { KeyRotationService } from '../src/recovery/key-rotation.service.js';
@@ -13,9 +14,11 @@ const ago = (seconds: number) => new Date(Date.now() - seconds * 1000);
 
 describe('recovery and replay', () => {
   const prisma = new PrismaService(config);
+  const metrics = new MetricsService();
   const recovery = new RecoveryService(
     prisma,
-    new DeliveryService(prisma, config),
+    new DeliveryService(prisma, metrics, config),
+    metrics,
   );
   const replays = new ReplayService(prisma);
   let projectId: string;
@@ -28,6 +31,7 @@ describe('recovery and replay', () => {
     }));
   });
   beforeEach(async () => {
+    metrics.registry.resetMetrics();
     await prisma.event.deleteMany();
     await prisma.replayRequest.deleteMany();
     ({ projectId, endpointId } = await createEndpoint(
@@ -94,6 +98,13 @@ describe('recovery and replay', () => {
         Array.from({ length: 4 }, () => recovery.recoverAbandoned()),
       );
       expect(counts.reduce((sum, count) => sum + count)).toBe(20);
+      expect((await metrics.recovered.get()).values).toContainEqual({
+        labels: { lost: 'worker' },
+        value: 20,
+      });
+      expect((await metrics.attempts.get()).values).toEqual([
+        { labels: { outcome: 'retry', reason: 'worker_lost' }, value: 20 },
+      ]);
       for (const { id } of all) {
         expect((await read(id)).attempts).toHaveLength(1);
       }
@@ -147,6 +158,10 @@ describe('recovery and replay', () => {
       await outbox(id, ago(400));
       expect(await recovery.requeueLost()).toBe(1);
       expect(await recovery.requeueLost()).toBe(0);
+      expect((await metrics.recovered.get()).values).toContainEqual({
+        labels: { lost: 'job' },
+        value: 1,
+      });
       expect((await read(id)).outboxEvents).toHaveLength(2);
     });
 

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { MetricsService } from '../metrics/metrics.service.js';
 import { BackgroundLoop } from '../common/background-loop.js';
 import { PrismaService } from '../database/prisma.service.js';
 import {
@@ -17,6 +18,7 @@ export class RecoveryService extends BackgroundLoop {
   constructor(
     private readonly prisma: PrismaService,
     private readonly deliveries: DeliveryService,
+    private readonly metrics: MetricsService,
   ) {
     super();
   }
@@ -34,8 +36,8 @@ export class RecoveryService extends BackgroundLoop {
    * An expired lease means that the worker died or stalled. The receiver may or
    * may not have the webhook, so this counts as a failed attempt and is retried.
    */
-  recoverAbandoned(): Promise<number> {
-    return this.prisma.$transaction(
+  async recoverAbandoned(): Promise<number> {
+    const recovered = await this.prisma.$transaction(
       async (tx) => {
         const rows = await tx.$queryRaw<
           {
@@ -59,18 +61,26 @@ export class RecoveryService extends BackgroundLoop {
             errorCode: 'worker_lost',
           });
         }
-        return rows.length;
+        return rows;
       },
       { timeout: 15_000 },
     );
+    for (const { attemptNumber, startedAt } of recovered) {
+      this.deliveries.count(attemptNumber, {
+        startedAt,
+        errorCode: 'worker_lost',
+      });
+    }
+    this.metrics.recovered.inc({ lost: 'worker' }, recovered.length);
+    return recovered.length;
   }
 
   /**
    * Queues overdue deliveries again. Redis may have lost the job, or the queue is
    * only slow. That does no harm: the claim ignores a second job.
    */
-  requeueLost(): Promise<number> {
-    return this.prisma.$executeRaw`
+  async requeueLost(): Promise<number> {
+    const count = await this.prisma.$executeRaw`
       INSERT INTO outbox_events (project_id, delivery_id)
       SELECT project_id, id FROM event_deliveries AS d
       WHERE status = 'pending'
@@ -84,5 +94,7 @@ export class RecoveryService extends BackgroundLoop {
       ORDER BY next_attempt_at
       LIMIT ${BATCH_SIZE}
       FOR UPDATE OF d SKIP LOCKED`;
+    this.metrics.recovered.inc({ lost: 'job' }, count);
+    return count;
   }
 }

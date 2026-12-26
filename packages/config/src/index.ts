@@ -22,11 +22,20 @@ const baseSchema = z.object({
   PREVIOUS_ENCRYPTION_KEY: encryptionKey.optional(),
   /** Lets webhooks reach localhost and private networks. Development only. */
   ALLOW_PRIVATE_ENDPOINTS: z.stringbool().default(false),
+  /** Where Prometheus reads the metrics. Keep it off the internet. */
+  METRICS_HOST: z.string().min(1).default('127.0.0.1'),
+});
+
+const port = z.coerce.number().int().min(1).max(65535);
+
+const workerSchema = baseSchema.extend({
+  WORKER_METRICS_PORT: port.default(9465),
 });
 
 const apiSchema = baseSchema.extend({
   API_HOST: z.string().min(1).default('127.0.0.1'),
-  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  API_PORT: port.default(4000),
+  API_METRICS_PORT: port.default(9464),
   CORS_ORIGIN: z.url({ protocol: /^https?$/ }),
   JWT_ACCESS_SECRET: secret,
   /**
@@ -37,7 +46,7 @@ const apiSchema = baseSchema.extend({
 });
 
 export type ApiEnv = z.infer<typeof apiSchema>;
-export type WorkerEnv = BaseEnv;
+export type WorkerEnv = z.infer<typeof workerSchema>;
 
 type BaseEnv = z.infer<typeof baseSchema>;
 
@@ -84,4 +93,4 @@ export const parseApiEnv = (env: Record<string, unknown>): ApiEnv =>
 
 /** The worker never receives the JWT secrets: it has no use for them. */
 export const parseWorkerEnv = (env: Record<string, unknown>): WorkerEnv =>
-  parse(baseSchema.superRefine(checkCombinations), env);
+  parse(workerSchema.superRefine(checkCombinations), env);

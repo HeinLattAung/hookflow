@@ -1,0 +1,62 @@
+# Alerts are for problems of HookFlow itself. A receiver that is down is normal:
+# its owner sees that in the dashboard.
+groups:
+  - name: hookflow
+    rules:
+      - alert: ProcessDown
+        expr: up{job=~"hookflow-.+"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $labels.job }} does not answer'
+          description: Without the API no events are accepted. Without a worker no webhooks are sent.
+
+      - alert: PostgresUnreachable
+        expr: max(hookflow_postgres_up) == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: Workers cannot reach PostgreSQL
+          description: Nothing is accepted or delivered until it is back.
+
+      - alert: RedisUnreachable
+        expr: max(hookflow_redis_up) == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: Workers cannot reach Redis
+          description: Events are still accepted and wait in the outbox. No webhooks are sent.
+
+      - alert: OutboxStuck
+        expr: max(hookflow_outbox_oldest_due_seconds) > 60
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: Deliveries do not reach the queue
+          description: The oldest one has been due for {{ $value | humanizeDuration }}.
+
+      - alert: DeliveriesSlow
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(hookflow_first_attempt_delay_seconds_bucket[5m]))) > 30
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: Webhooks start late
+          description: 5% of first attempts start more than {{ $value | humanizeDuration }} after the event. Add workers.
+
+      - alert: ApiErrors
+        expr: >-
+          sum(rate(hookflow_http_request_duration_seconds_count{status=~"5.."}[5m]))
+          / sum(rate(hookflow_http_request_duration_seconds_count[5m])) > 0.01
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: The API answers with errors
+          description: '{{ $value | humanizePercentage }} of requests get a 5xx.'
+
+      - alert: WorkersCrashing
+        expr: sum(increase(hookflow_deliveries_recovered_total{lost="worker"}[15m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: Deliveries lost their worker
+          description: They are sent again, so receivers may get them twice.

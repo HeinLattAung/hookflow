@@ -23,7 +23,7 @@ The API address is `http://localhost:4000`. To change it, set `NEXT_PUBLIC_API_U
 | Endpoints  | Add, edit, disable and delete endpoints, and rotate signing secrets |
 | API keys   | Create and revoke keys                                              |
 
-Pages update by asking the API again: every 2 seconds while a delivery is on its way, otherwise every 5 to 10 seconds. Filters are in the URL, so a filtered page can be shared.
+Pages update by asking the API again: every 2 seconds while a delivery is on its way, otherwise every 5 seconds. Filters are in the URL, so a filtered page can be shared.
 
 Event data is indented without parsing it. `JSON.parse` would show the number `12345678901234567890` as `12345678901234567000`.
 

@@ -207,4 +207,4 @@ Prisma does not notice if a later migration drops one of them. Read every genera
 
 During design, 60,000 events in 20 projects confirmed that the queries in the index table use their indexes, except the API key lookup, where the test table had a single row.
 
-Crash recovery is tested in the worker; see [reliability](reliability.md). Performance under load is not tested yet.
+Crash recovery is tested in the worker; see [reliability](reliability.md). For performance, see [results under load](testing.md#results-under-load).

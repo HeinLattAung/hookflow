@@ -38,6 +38,59 @@ services:
     # Above maxmemory, leaving headroom for AOF rewrites.
     mem_limit: 512m
 
+  # Only with: pnpm monitoring:up
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: hookflow-prometheus
+    profiles: [monitoring]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+    ports:
+      - '127.0.0.1:${PROMETHEUS_PORT:-9090}:9090'
+    # For Linux. Docker Desktop knows this name already.
+    extra_hosts: ['host.docker.internal:host-gateway']
+    volumes:
+      - ./monitoring:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:9090/-/ready']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 512m
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    container_name: hookflow-grafana
+    profiles: [monitoring]
+    restart: unless-stopped
+    environment:
+      # Anyone on this computer can look, and nobody can sign in or change
+      # anything. The files in monitoring/grafana are the only source.
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: 'true'
+      GF_AUTH_BASIC_ENABLED: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/hookflow.json
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3001}:3000'
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/api/health']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+
 volumes:
   postgres_data:
   redis_data:
+  prometheus_data:
