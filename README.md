@@ -1,8 +1,35 @@
 # HookFlow
 
-A webhook delivery platform, similar in concept to Svix. Applications send events to one API; HookFlow signs them, delivers them to every subscribed endpoint, and retries or replays the ones that fail.
+A webhook delivery platform, similar in concept to Svix. Applications send events to one API. HookFlow signs them, delivers them to every subscribed endpoint, and retries or replays the ones that fail.
 
-**Status: in progress.** Applications send events with the Node.js SDK or the API, and the worker delivers signed webhooks. Failed deliveries are retried, and can be replayed. Private network addresses are blocked, and requests are rate limited. The dashboard shows analytics, events and every delivery attempt, and manages endpoints and API keys. Members and the audit log are only in the API so far. Prometheus and Grafana monitor it, and load tests check that no accepted event is lost, even when a worker is killed. The CI workflow is ready, but has not run on GitHub yet. See the [roadmap](docs/roadmap.md).
+![A receiver breaks and its webhook is replayed. Then the worker is killed in the middle of a delivery, and a new one finishes it.](docs/media/demo.gif)
+
+The recording shows the real app ([as a video](docs/media/demo.mp4)). The [case study](docs/case-study.md) explains how it works in five minutes.
+
+## Highlights
+
+- **No accepted event gets lost, even in a crash.** Under 400 events a second with the only worker killed halfway, all 16,001 accepted events arrived. 18 of them arrived twice: delivery is at least once, and the receiver can tell by the event ID. [Results and setup](docs/architecture/testing.md#results-under-load)
+- **Failures are handled.** Five attempts with growing, randomized waits, then a dead letter that can be replayed, one by one or in bulk. [Reliability](docs/architecture/reliability.md)
+- **Customers' URLs are treated as hostile.** The worker checks the address it really connects to, so webhooks cannot reach private networks. [Security](docs/architecture/security.md)
+- **Tenants are separated by the database**, not only by code: every key of a project's data includes the project. [Database](docs/architecture/database.md#multi-tenancy)
+- **Tested as a whole.** Unit, API, integration, browser and load tests, with Prometheus alerts that have tests too. [Testing](docs/architecture/testing.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/overview-dark.png">
+  <img src="docs/media/overview-light.png" alt="The dashboard: delivery rate, response times and a chart of the last 24 hours, with sample data">
+</picture>
+
+## Built with
+
+| Part        | Technology                                          |
+| ----------- | --------------------------------------------------- |
+| API, worker | TypeScript, NestJS, Prisma, BullMQ                  |
+| Data        | PostgreSQL, Redis                                   |
+| Dashboard   | Next.js, React, TanStack Query, Tailwind CSS        |
+| Tests       | Vitest, Playwright, k6                              |
+| Operations  | Docker Compose, Prometheus, Grafana, GitHub Actions |
+
+Everything runs locally and costs nothing.
 
 ## Run it
 
@@ -17,24 +44,36 @@ pnpm db:migrate  # creates the tables
 pnpm dev         # dashboard, API and worker
 ```
 
-| Service       | Address                            |
-| ------------- | ---------------------------------- |
-| Dashboard     | http://localhost:3000              |
-| API health    | http://localhost:4000/health       |
-| API readiness | http://localhost:4000/health/ready |
-| API reference | http://localhost:4000/docs         |
+Open http://localhost:3000, create an account and a project, and the dashboard shows how to send the first event. Or run `pnpm demo` in a second terminal: it sends a real webhook to a receiver on your computer, which fails once, so you also see a retry.
 
-Open the dashboard, create an account and a project, and it shows how to send the first event.
+| Service       | Address                                           |
+| ------------- | ------------------------------------------------- |
+| Dashboard     | http://localhost:3000                             |
+| API reference | http://localhost:4000/docs                        |
+| API readiness | http://localhost:4000/health/ready                |
+| Grafana       | http://localhost:3001, after `pnpm monitoring:up` |
 
-With `pnpm dev` running, `pnpm demo` sends a real webhook to a receiver on your computer. The receiver fails once, so you also see a retry.
+`pnpm infra:down` stops the containers and keeps their data. If port 5432 or 6379 is taken, change `POSTGRES_PORT` or `REDIS_PORT` in `.env`, and the matching URL.
 
-`pnpm monitoring:up` starts Grafana at http://localhost:3001, with live charts of deliveries, delays and errors. See [observability](docs/architecture/observability.md).
+## Send an event
 
-`pnpm check` runs formatting, lint, type checks, tests and builds. It needs PostgreSQL and Redis running, and tests in a temporary database. `pnpm test:browser` and `pnpm test:load` test the whole system; see [testing](docs/architecture/testing.md). `pnpm infra:down` stops the containers and keeps their data.
+```ts
+import { HookFlow } from '@hookflow/sdk';
 
-If port 5432 or 6379 is taken, change `POSTGRES_PORT` or `REDIS_PORT` in `.env`, and the matching URL.
+const hookflow = new HookFlow({ apiKey: process.env.HOOKFLOW_API_KEY! });
 
-## Layout
+await hookflow.sendEvent({
+  eventType: 'order.created',
+  data: { orderId: 'ord_123', total: 49.9 },
+  idempotencyKey: 'ord_123-created', // safe to repeat
+});
+```
+
+The [SDK](packages/sdk/README.md) also verifies webhooks on the receiving side. It is not on npm.
+
+## Find your way
+
+Start with the [architecture](docs/architecture/overview.md). It has a diagram and a guide to all other pages. The [decisions](docs/decisions) explain the choices of tools.
 
 | Path                | Contents                                      |
 | ------------------- | --------------------------------------------- |
@@ -44,10 +83,14 @@ If port 5432 or 6379 is taken, change `POSTGRES_PORT` or `REDIS_PORT` in `.env`,
 | `packages/database` | Prisma schema, migrations and client          |
 | `packages/config`   | Environment validation for the API and worker |
 | `packages/types`    | Public event types                            |
-| `packages/shared`   | Constants shared between apps                 |
+| `packages/shared`   | Signatures, encryption and address checks     |
 | `packages/metrics`  | Prometheus metrics for the API and worker     |
-| `packages/sdk`      | [Node.js SDK](packages/sdk/README.md)         |
-| `tests`             | Browser and load tests of the whole system    |
+| `packages/sdk`      | Node.js SDK                                   |
+| `tests`             | Browser and load tests, and the demo recorder |
 | `monitoring`        | Prometheus, alerts and the Grafana dashboard  |
 
-Design: [architecture](docs/architecture/overview.md), [database](docs/architecture/database.md), [authentication](docs/architecture/authentication.md), [event ingestion](docs/architecture/ingestion.md), [delivery](docs/architecture/delivery.md), [reliability](docs/architecture/reliability.md), [security](docs/architecture/security.md), [dashboard](docs/architecture/dashboard.md), [observability](docs/architecture/observability.md), [testing](docs/architecture/testing.md) and [decisions](docs/decisions).
+`pnpm check` runs formatting, lint, type checks, tests and builds in temporary databases. It needs `pnpm infra:up`.
+
+## Limits
+
+This is a portfolio project that has only run locally. The CI workflow has not run on GitHub yet. There is no hosting, no email and no cleanup of old data, and managing members is only in the API. The [case study](docs/case-study.md#what-is-missing) and each architecture page list what is missing.

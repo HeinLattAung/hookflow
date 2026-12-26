@@ -1,20 +1,47 @@
 # Architecture
 
-This is the target design. The process layout, infrastructure, [database schema](database.md), [authentication](authentication.md), [event ingestion](ingestion.md) and [delivery](delivery.md) with [retries, replay and crash recovery](reliability.md) exist today, with these [security](security.md) measures. People use the [dashboard](dashboard.md), and applications the [Node.js SDK](../../packages/sdk/README.md). Prometheus and Grafana [watch over it](observability.md).
+HookFlow is two processes around one database. The API accepts events and never calls a customer's server. The worker sends webhooks and has no public port. The dashboard is a normal client of the API.
 
 ```mermaid
 flowchart TD
-  client[Client application] -->|POST /v1/events| api[API]
-  api -->|event + outbox row, one transaction| pg[(PostgreSQL)]
-  pg --> publisher[Outbox publisher]
-  publisher --> redis[(Redis / BullMQ)]
-  redis --> worker[Delivery workers]
-  worker -->|signed HTTP POST| endpoint[Customer endpoint]
-  worker -->|attempt result| pg
-  worker -->|retryable failure: delayed outbox row| pg
-  worker -->|attempts exhausted| dlq[Dead letter state in PostgreSQL]
-  dlq -->|manual replay| pg
+  subgraph outside [Customers]
+    app[Their application<br/>with the Node.js SDK]
+    people[Their team]
+    endpoint[Their endpoint]
+  end
+  subgraph hookflow [HookFlow]
+    dashboard[Dashboard<br/>Next.js]
+    api[API<br/>NestJS]
+    pg[(PostgreSQL<br/>source of truth)]
+    subgraph worker [Worker, any number of them]
+      publisher[Outbox publisher]
+      delivery[Delivery]
+      recovery[Recovery sweep]
+    end
+    redis[(Redis<br/>BullMQ queue)]
+  end
+  app -->|API key| api
+  people --> dashboard -->|access token| api
+  api -->|event and outbox row<br/>in one transaction| pg
+  pg --> publisher --> redis --> delivery
+  delivery -->|signed POST| endpoint
+  delivery -->|result, and the next try| pg
+  recovery -->|finds what a crash left behind| pg
 ```
+
+Prometheus and Grafana [watch both processes](observability.md).
+
+| Page                                | Answers                                                  |
+| ----------------------------------- | -------------------------------------------------------- |
+| [Event ingestion](ingestion.md)     | What does a 202 promise? How are repeated requests safe? |
+| [Delivery](delivery.md)             | What is sent, how is it signed, what counts as success?  |
+| [Reliability](reliability.md)       | What happens when a receiver, a worker or Redis fails?   |
+| [Security](security.md)             | How are private networks, secrets and limits handled?    |
+| [Authentication](authentication.md) | Who may do what? How do sessions work?                   |
+| [Database](database.md)             | Which tables, keys and indexes, and why?                 |
+| [Dashboard](dashboard.md)           | How does it sign in, update and count?                   |
+| [Observability](observability.md)   | Which metrics and alerts exist?                          |
+| [Testing](testing.md)               | What is tested, and how does it behave under load?       |
 
 ## Rules the design depends on
 

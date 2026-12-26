@@ -14,6 +14,17 @@ Customers choose the URLs that the worker calls. Without a check, someone could 
 | A name that changes its answer after the check (DNS rebinding) | The worker looks it up once and connects to exactly those addresses |
 | A redirect to a private address                                | Redirects are not followed                                          |
 
+```mermaid
+flowchart TD
+  start[Worker is about to send] --> lookup[Look up the host name, once]
+  lookup --> check{Is every address public?}
+  check -->|no| blocked[Record blocked_ip, never retry]
+  check -->|yes| connect[Connect to exactly these addresses]
+  connect --> redirect{Is the answer a redirect?}
+  redirect -->|yes| refuse[Do not follow it: failed]
+  redirect -->|no| save[Record the answer]
+```
+
 The API check is a courtesy that gives an early error. The worker's check is the real protection, because only it sees the address that is used.
 
 Everything outside public unicast space is refused: private, loopback, link-local, carrier NAT, multicast and reserved ranges, plus IPv6 forms that contain an IPv4 address. A blocked attempt is recorded as `blocked_ip` and is not retried.

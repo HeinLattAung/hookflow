@@ -6,6 +6,7 @@
     "erasableSyntaxOnly": true,
     "declaration": false,
     "declarationMap": false,
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
   "include": ["**/*.ts"]

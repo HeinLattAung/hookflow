@@ -22,6 +22,10 @@ They found two bugs in the dashboard: the creator of a first project did not get
 
 The load test compares three numbers: the events that the API accepted, those in PostgreSQL, and those that the receiver got. It fails if one is missing, if a request fails, or if 5% of requests take over 100 ms.
 
+## The demo recording
+
+`pnpm demo:record` creates `docs/media` again. It drives the same real processes, really kills the worker, and stops with an error if the story does not come true. Only the first day of history is invented. It needs `ffmpeg`.
+
 ## Results under load
 
 On 2026-12-26, on an Apple laptop with 10 cores assigned to Docker. The API, one worker, PostgreSQL, Redis, k6 and the receiver shared the machine. The receiver took 20 to 80 ms to answer.

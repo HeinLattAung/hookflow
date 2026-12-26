@@ -11,4 +11,4 @@ One step at a time: design, build, test, report the remaining risks, get approva
 - [x] 7. Security: SSRF protection, rate limiting, secret encryption and rotation
 - [x] 8. Dashboard and SDK: analytics, event explorer, delivery logs, Node.js SDK
 - [x] 9. Testing and observability: integration, E2E and load tests, CI, Prometheus, Grafana
-- [ ] 10. Portfolio release: documentation, diagrams, demo recording, case study
+- [x] 10. Portfolio release: documentation, diagrams, demo recording, case study

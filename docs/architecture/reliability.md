@@ -55,6 +55,25 @@ Every worker looks for two problems every 15 seconds:
 - **A lease has expired:** the worker died or stalled. The attempt is recorded as `worker_lost` and follows the retry rules. It counts as an attempt, so an event that crashes workers cannot do so forever.
 - **A delivery is five minutes overdue and was not published recently:** Redis lost the job, so it is queued again. If the queue was only slow, the extra job does nothing.
 
+```mermaid
+sequenceDiagram
+  participant A as Worker A
+  participant P as PostgreSQL
+  participant B as Worker B
+  participant E as Customer's endpoint
+  A->>P: claim attempt 1, lease of 60 seconds
+  A->>E: POST, event 42
+  Note over A: killed before it saves the answer
+  loop every 15 seconds
+    B->>P: any expired leases?
+  end
+  B->>P: attempt 1 is worker_lost, attempt 2 due in 5 to 7.5 s
+  B->>P: claim attempt 2
+  B->>E: POST, event 42 again
+  E-->>B: 200, it knows event 42 already
+  B->>P: succeeded
+```
+
 A killed worker therefore delays its deliveries by about 65 to 85 seconds.
 
 ## At least once

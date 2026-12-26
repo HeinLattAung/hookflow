@@ -19,6 +19,21 @@ Login returns an access token in the body and a refresh token in a cookie. The c
 - **A session ends 30 days after login**, however active it is.
 - **Logout takes effect for refresh at once**, but an access token already issued stays valid for up to 15 minutes. That is the cost of not checking the database for every token.
 
+```mermaid
+sequenceDiagram
+  participant T as Thief
+  participant B as Browser
+  participant A as API
+  B->>A: refresh with token 1
+  A-->>B: token 2, and token 1 is spent
+  Note over T: has a copy of token 1
+  T->>A: refresh with token 1, later
+  A->>A: a spent token: revoke the whole session
+  A-->>T: 401
+  B->>A: refresh with token 2
+  A-->>B: 401, please sign in again
+```
+
 Refresh tokens are random values, not JWTs. They need a database lookup anyway, so a signature would add nothing.
 
 ## Roles
@@ -26,7 +41,7 @@ Refresh tokens are random values, not JWTs. They need a database lookup anyway, 
 | Action                                     | Viewer | Developer | Admin | Owner |
 | ------------------------------------------ | :----: | :-------: | :---: | :---: |
 | Read the organization, projects, key names |  yes   |    yes    |  yes  |  yes  |
-| Manage endpoints and events (steps 4 to 6) |        |    yes    |  yes  |  yes  |
+| Manage endpoints, replay deliveries        |        |    yes    |  yes  |  yes  |
 | Manage projects and API keys               |        |           |  yes  |  yes  |
 | Read the audit log                         |        |           |  yes  |  yes  |
 | Manage members, except owners              |        |           |  yes  |  yes  |
