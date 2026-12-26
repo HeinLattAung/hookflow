@@ -27,6 +27,8 @@ The load test compares three numbers: the events that the API accepted, those in
 
 `pnpm demo:record` creates `docs/media` again. It drives the same real processes, really kills the worker, and stops with an error if the story does not come true. Only the first day of history is invented. It needs `ffmpeg`.
 
+A new recording has no voice. `pnpm demo:voice` adds it: a computer voice, [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), reads the lines in `tests/demo/voice.ts`. The times in that file belong to one recording, so measure them again for a new one. It stops if a line is too long for its caption.
+
 ## Results under load
 
 On 2026-12-26, on an Apple laptop with 10 cores assigned to Docker. The API, one worker, PostgreSQL, Redis, k6 and the receiver shared the machine. The receiver took 20 to 80 ms to answer.

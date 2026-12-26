@@ -34,6 +34,7 @@ test('the recording is there', async ({ page, request }) => {
   await page.getByRole('link', { name: 'Watch the demo' }).click();
   const video = page.getByLabel('Recording of the dashboard');
   await expect(video).toBeInViewport();
+  await expect(video).toHaveJSProperty('muted', false);
   for (const name of ['src', 'poster']) {
     const response = await request.get((await video.getAttribute(name))!);
     expect(response.status()).toBe(200);

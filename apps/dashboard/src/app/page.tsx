@@ -92,7 +92,6 @@ export default function Home() {
           <Section id="demo" title="The whole app in one minute">
             <video
               controls
-              muted
               playsInline
               preload="none"
               poster="/overview-light.png"
@@ -105,7 +104,8 @@ export default function Home() {
             <p className="mt-3 max-w-prose text-small text-soft">
               A receiver breaks, and one click sends the webhook again. Then
               HookFlow&apos;s own worker is killed while sending, and another
-              one takes over. The recording has captions and no sound.
+              one takes over. The recording has a voice, and captions if you
+              watch without sound.
             </p>
           </Section>
         )}

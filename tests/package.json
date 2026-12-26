@@ -10,7 +10,8 @@
     "test:showcase": "playwright test --config playwright.showcase.config.ts",
     "test:load": "node load/run.ts",
     "demo:record": "node demo/record.ts",
-    "demo:seed": "node demo/seed.ts"
+    "demo:seed": "node demo/seed.ts",
+    "demo:voice": "node demo/voice.ts"
   },
   "dependencies": {
     "@hookflow/database": "workspace:*",
