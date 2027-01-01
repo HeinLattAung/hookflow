@@ -63,14 +63,14 @@ test('pages are light and load fast on a slow connection', async ({ page }) => {
     repeat(3, middle, () => browser.load(path, () => ready.waitFor()));
 
   check('first page', await load('/'), {
-    'all KB': 272,
-    'script KB': 195,
+    'all KB': 262,
+    'script KB': 182,
     'largest ms': 1000,
     shift: 0.02,
   });
   check('sign in', await load('/login'), {
-    'all KB': 235,
-    'script KB': 185,
+    'all KB': 230,
+    'script KB': 170,
     'ready ms': 1900,
     shift: 0.02,
   });

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Logo } from '@/components/logo';
-import { Missing } from '@/components/states';
+import { Missing } from '@/components/missing';
 import { SHOWCASE } from '@/lib/showcase';
 
 export const metadata: Metadata = { title: 'Page not found' };

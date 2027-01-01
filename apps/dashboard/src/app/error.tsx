@@ -1,7 +1,7 @@
 'use client';
 
 import { Logo } from '@/components/logo';
-import { Broken } from '@/components/states';
+import { Broken } from '@/components/broken';
 
 export default function ErrorPage({ retry }: { retry: () => void }) {
   return (

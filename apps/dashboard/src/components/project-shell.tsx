@@ -3,7 +3,8 @@
 import type { ReactNode } from 'react';
 import { useProject } from '@/lib/use-project';
 import { Frame } from './frame';
-import { Fetching, isMissing, Missing } from './states';
+import { Missing } from './missing';
+import { Fetching, isMissing } from './states';
 
 export function ProjectShell({ children }: { children: ReactNode }) {
   const { projectId, project, organization, can, status } = useProject();

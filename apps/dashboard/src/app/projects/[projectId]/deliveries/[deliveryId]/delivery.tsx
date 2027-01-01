@@ -8,7 +8,8 @@ import { DeliveryRoute } from '@/components/delivery-route';
 import { Status, statusText } from '@/components/delivery-status';
 import { Shop } from '@/components/drawings';
 import { DetailsTop } from '@/components/split';
-import { Fetching, isMissing, Missing } from '@/components/states';
+import { Missing } from '@/components/missing';
+import { Fetching, isMissing } from '@/components/states';
 import {
   Button,
   Code,

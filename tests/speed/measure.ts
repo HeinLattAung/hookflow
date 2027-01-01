@@ -66,8 +66,11 @@ export async function watch(page: Page) {
       await ready();
       const readyMs = await page.evaluate(() => performance.now());
       const early = bytes.scripts;
-      await page.waitForLoadState('networkidle');
       await cdp.send('Network.emulateNetworkConditions', NO_LIMIT);
+      // The dialogs and menus come 2 seconds after the page, also when the
+      // network was quiet before.
+      await page.waitForTimeout(2500);
+      await page.waitForLoadState('networkidle');
       const seen = await page.evaluate(
         () =>
           (

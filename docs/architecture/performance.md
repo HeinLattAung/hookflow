@@ -99,6 +99,15 @@ N6 brought the street and the flying courier to the first page, which first grew
 
 Then the overview loaded 340 KB of scripts before it could be used, over its limit of 315: the scripts of the other pages came while its own data was still on the way. Now the menu asks for them only once the open page has its data, and it is 305 KB.
 
+The first run on GitHub then failed: the overview loaded 369 KB of scripts there, over its limit of 365, but 340 KB on the laptop. The test stopped when the network was quiet for half a second, which on a fast computer is before the dialogs and menus come. Now it always waits for them, so the numbers of N5 above are about 28 KB too low for the app. The error pages were the reason for the weight: for one button each, they brought their own copy of all shared parts. With that button in a file of its own, every page is lighter, and the limits are now 262 KB for the first page and 230 KB for sign in. On 2027-01-01:
+
+| Page       | All data | Scripts |
+| ---------- | -------: | ------: |
+| First page |   256 KB |  174 KB |
+| Sign in    |   224 KB |  162 KB |
+| Overview   |   459 KB |  361 KB |
+| Deliveries |   445 KB |  361 KB |
+
 The courier flies for 600 ms. On a computer four times slower the longest frame was 17 ms, no frame was late, and closing the shop answered within 40 ms.
 
 ## A million events
