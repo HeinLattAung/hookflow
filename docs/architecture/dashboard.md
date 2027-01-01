@@ -32,7 +32,7 @@ Around every page is the frame: navigation, a switcher for projects, the account
 
 - **The title says whether someone must act.** It counts failures of any age that nobody has sent again, whatever period is chosen. Endpoints that are disabled or deleted are left out, like in a bulk replay. The sentence below it is about the period.
 - **The timetable has one lane for each endpoint.** For the last hour it draws every delivery that did not arrive at once, and each mark leads to its details. Longer periods show totals. So does a lane with more than 60 such deliveries, or more than 12 at the same time.
-- **An outage** is drawn from the first to the last failed attempt, if at least two deliveries failed less than five minutes apart. One unlucky delivery is not an outage.
+- **A closed time** is drawn dashed and red, from the first failed attempt to the next delivery that arrived, if that took at least a minute. One unlucky delivery is not a closed door.
 - The marks are drawings, so a screen reader skips them. The arrow keys read the numbers of each period, the names of the lanes lead to the same deliveries as a list, and there is a table.
 
 A project without events shows the first steps instead: endpoint, API key, event, arrival. Each step is read from the API, so it is ticked however it was done. The command in the guide sends no `Idempotency-Key`: a second try after fixing a mistake must be a new event.
@@ -43,6 +43,7 @@ Events and deliveries keep the list in the layout of their route, and the detail
 
 - On a phone the list and the details are two views. Going back returns to the same row.
 - "Failed" also hides failures that were sent again (`latest=true`), because nobody has to act on them.
+- An event that went to up to four endpoints shows them as shops, each a link to its delivery. More endpoints are rows.
 - Sending again opens the new delivery in the same place. The old one then links to the newest.
 - The request is put together from the event, exactly like in the worker. Its URL is the one the endpoint has now, and signatures are not shown, because they are not saved.
 
@@ -51,6 +52,7 @@ Events and deliveries keep the list in the layout of their route, and the detail
 - The page of an endpoint uses the same timetable as the overview, with one lane. Editing is a button there. Disabling and deleting are in a menu and ask first, because deliveries that wait for a retry are then canceled.
 - "3 need you" counts failures of any age that nobody has sent again. Without any, the list says how many deliveries of the last 24 hours arrived.
 - `GET /v1/projects/:projectId/endpoints/:endpointId` also returns the dates of the signing secrets that are valid now, never the secrets. So after a rotation the page can say until when the old one works.
+- Up to eight endpoints stand on the street as shops, in order of age. More are a list, with those that need help first.
 - A new secret or key is shown once, in a dialog that a click outside does not close. Leaving without copying asks again. Selecting the text and copying it by hand also counts.
 - Revoked and expired keys are kept apart from those that work.
 - Deleting a project needs its name typed. Its API keys stop at once and waiting deliveries are canceled. Its data stays in the database, but no page or API route returns it.
@@ -62,6 +64,15 @@ Events and deliveries keep the list in the layout of their route, and the detail
 - The descriptions of the roles are in `lib/roles.ts`, and must match the table in [authentication](authentication.md#roles).
 - `lib/audit.ts` turns each entry into a sentence. An action it does not know shows its raw name instead of being left out.
 - A sentence uses the name saved with the entry, if there is one, and otherwise the name of today.
+
+## Who needs help
+
+The title of the overview comes from `lib/timetable.ts`, always from the last hour, whatever period is shown:
+
+- A shop is closed when its newest attempt failed and nothing was accepted for at least a minute before that, or when HookFlow gave up and nothing arrived since. The line of the timetable turns red and dashed for the same time.
+- A disabled endpoint is drawn closed, but the title does not name it: it is closed on purpose.
+- What arrived at once is only known to the minute, so a closed time can start or end half a minute off.
+- An endpoint that got nothing in the last hour counts as open. Its old failures are still in the title and in the menu.
 
 ## When something goes wrong
 
@@ -76,6 +87,8 @@ Events and deliveries keep the list in the layout of their route, and the detail
 ## Updates
 
 Pages update by asking the API again: every second for an open delivery that is on its way, every 2 seconds for an open event, every 3 seconds for the first steps, and every 5 seconds for lists and the overview. For 7 days the overview waits 15 seconds, and for 30 days 30. A list stops once older rows are loaded. Filters are in the URL, so a filtered page can be shared.
+
+The answers that are long and asked for again all the time (analytics, and the lists of events and deliveries) are compressed if the client understands gzip. Answers with secrets are not, because their compressed length can give them away.
 
 Event data is indented without parsing it. `JSON.parse` would show the number `12345678901234567890` as `12345678901234567000`.
 
@@ -100,5 +113,7 @@ The rules are in [DESIGN.md](../../DESIGN.md), and why these libraries: [decisio
 - `routes` holds single deliveries, for the last hour only, and is null for an endpoint with more than 60.
 - Response times count attempts that got a response, whatever its status. Timeouts are not in them. `p95` is a time that really occurred: 95% of the attempts took at most that long.
 - `utcOffset`, in minutes, makes days start at the reader's midnight. In a range that includes a clock change, days before it start an hour off.
+
+`GET /v1/projects/:projectId/analytics/open-failures` gives only the failures, for the count in the menu of every page.
 
 The numbers are counted from the delivery tables on each request, so they are always exact and there is no second copy to keep in step. IDs start with their creation time, so the primary keys find a period without new indexes. With 1.2 million deliveries in one project, 30 days take 225 ms on a laptop: [results](performance.md#a-million-events). A project with many millions a month would need totals saved per hour.

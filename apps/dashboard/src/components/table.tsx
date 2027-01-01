@@ -14,7 +14,7 @@ export function Table({
   return (
     <table className="w-full">
       <thead className="text-small text-soft">
-        <tr>
+        <tr className="border-b-2 border-edge">
           {columns.map((column) => {
             const name = typeof column === 'string' ? column : column.name;
             return (
@@ -42,7 +42,7 @@ export const Row = ({
   children: ReactNode;
 }) => (
   <tr
-    className={`relative border-t border-line ${picked ? 'bg-picked' : 'has-[a.row-link]:hover:bg-tint'}`}
+    className={`relative border-b border-line ${picked ? 'bg-picked' : 'has-[a.row-link]:hover:bg-tint'}`}
   >
     {children}
   </tr>
@@ -58,7 +58,7 @@ export const Cell = ({
   className?: string;
 }) => (
   <td
-    className={`px-3 py-2.5 pointer-coarse:py-3 ${number ? 'text-end whitespace-nowrap' : ''} ${className}`}
+    className={`px-3 py-3 ${number ? 'text-end whitespace-nowrap' : ''} ${className}`}
   >
     {children}
   </td>
@@ -74,7 +74,7 @@ export const RowLink = ({
 }) => (
   <Link
     href={href}
-    className="row-link font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-blue"
+    className="row-link font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-focus"
   >
     {children}
   </Link>

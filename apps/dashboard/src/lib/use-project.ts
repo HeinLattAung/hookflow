@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { api } from './api';
 import { hasRole } from './roles';
+import { signsOf } from './signs';
 import type {
   ApiKey,
   Endpoint,
@@ -57,10 +58,21 @@ export function useEndpoints() {
     queryFn: () => api<Endpoint[]>(`${path}/endpoints`),
   });
   const { data, isPending } = query;
+  const shops = useMemo(() => {
+    const signs = signsOf(data ?? []);
+    const byAge = (data ?? []).toSorted((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
+    return new Map(
+      byAge.map(({ id }, number) => [id, { sign: signs.get(id)!, number }]),
+    );
+  }, [data]);
   return {
     ...query,
     /** False for a deleted one, which past deliveries still name. */
     has: (id: string) => !!data?.some((endpoint) => endpoint.id === id),
+    /** How it is drawn. Undefined for a deleted one. */
+    shopOf: (id: string) => shops.get(id),
     urlOf: useCallback(
       (id: string) =>
         data?.find((endpoint) => endpoint.id === id)?.url ??

@@ -2,12 +2,12 @@
 
 import { useParams } from 'next/navigation';
 import { type ReactNode, useMemo } from 'react';
-import { statusText } from '@/components/delivery-status';
+import { EventResult } from '@/components/event-result';
 import { Field } from '@/components/forms';
 import { Inset, List, ListBody, ListHeader, Split } from '@/components/split';
 import { Fetching } from '@/components/states';
 import { Button, Empty, LoadMore } from '@/components/ui';
-import type { DeliveryStatus, EventSummary } from '@/lib/types';
+import type { EventSummary } from '@/lib/types';
 import { useFilters } from '@/lib/use-filters';
 import { usePages } from '@/lib/use-pages';
 import { useProject } from '@/lib/use-project';
@@ -29,7 +29,7 @@ export function Events({ children }: { children: ReactNode }) {
         createdAt: event.createdAt,
         href: `${base}/${event.id}${query}`,
         title: event.eventType,
-        note: <Summary deliveries={event.deliveries} />,
+        note: <EventResult deliveries={event.deliveries} />,
       })),
     [rows, base, query],
   );
@@ -40,7 +40,7 @@ export function Events({ children }: { children: ReactNode }) {
           // Starts again when the filter changes, for example with Back.
           key={filters.eventType}
           role="search"
-          className="flex gap-2"
+          className="flex min-w-0 flex-[0_1_27rem] gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
@@ -65,7 +65,7 @@ export function Events({ children }: { children: ReactNode }) {
       <ListBody>
         {(events.isLoading || events.error) && (
           <Inset>
-            <div className="px-3">
+            <div className="px-3 py-4">
               <Fetching query={events} />
             </div>
           </Inset>
@@ -99,30 +99,4 @@ export function Events({ children }: { children: ReactNode }) {
       {children}
     </Split>
   );
-}
-
-/** For example "1 failed, 2 delivered". Only what needs attention has a colour. */
-function Summary({ deliveries }: Pick<EventSummary, 'deliveries'>) {
-  if (deliveries.length === 0) return 'No endpoint wanted it';
-  const order: DeliveryStatus[] = [
-    'dead',
-    'processing',
-    'pending',
-    'canceled',
-    'succeeded',
-  ];
-  const parts = order
-    .map((status) => ({
-      status,
-      count: deliveries.filter((delivery) => delivery.status === status).length,
-    }))
-    .filter(({ count }) => count > 0);
-  return parts.map(({ status, count }, index) => (
-    <span key={status}>
-      {index > 0 && ', '}
-      <span className={status === 'dead' ? 'font-medium text-red' : ''}>
-        {count} {statusText(status).toLowerCase()}
-      </span>
-    </span>
-  ));
 }

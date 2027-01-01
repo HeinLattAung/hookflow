@@ -71,6 +71,19 @@ test('a long address keeps its end, which names the endpoint', async ({
   }
 });
 
+test('a shop says with its shutter whether it is open', async ({ page }) => {
+  await page.goto('/design');
+  const shutter = (shop: string) =>
+    page
+      .getByRole('img', { name: shop, exact: true })
+      .locator('.shutter')
+      .evaluate((element) => element.getBoundingClientRect().height);
+  expect(await shutter('Night Shop, closed')).toBeGreaterThan(50);
+  expect(await shutter('Accounting, open')).toBe(0);
+  await page.getByRole('button', { name: 'Open the first shop' }).click();
+  await expect.poll(() => shutter('Night Shop, open')).toBe(0);
+});
+
 /** Uses every part that moves, and returns what moved during each action. */
 async function motion(page: Page) {
   const take = await watchMotion(page);
@@ -99,6 +112,7 @@ async function motion(page: Page) {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toBeHidden();
     },
+    'open a shop': () => button('Open the first shop').click(),
     'show a message': () => button('It worked').click(),
   };
   const moved: Record<string, Move[]> = {};

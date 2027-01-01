@@ -32,11 +32,11 @@ export function Select({
           {label}
         </BaseSelect.Label>
         <BaseSelect.Trigger
-          className={`${CONTROL} flex max-w-full items-center justify-between gap-2 py-1.5 pr-2.5 pl-3 text-start hover:bg-tint ${hideLabel ? 'sm:max-w-64' : 'w-full'}`}
+          className={`${CONTROL} flex max-w-full items-center justify-between gap-2 py-1.5 pr-3 pl-3.5 text-start hover:bg-tint ${hideLabel ? 'sm:max-w-64' : 'w-full'}`}
         >
           <BaseSelect.Value className="truncate" />
           <BaseSelect.Icon>
-            <ChevronDown className="turns size-4.5 text-soft" aria-hidden />
+            <ChevronDown className="turns size-4.5 text-ink" aria-hidden />
           </BaseSelect.Icon>
         </BaseSelect.Trigger>
       </div>
@@ -53,7 +53,7 @@ export function Select({
                 <BaseSelect.Item
                   key={value}
                   value={value}
-                  className="grid min-h-9 cursor-default grid-cols-[1.125rem_1fr] items-center gap-2 rounded-code py-1.5 pr-4 pl-2 outline-none select-none data-highlighted:bg-picked pointer-coarse:min-h-11"
+                  className="grid min-h-11 cursor-default grid-cols-[1.125rem_1fr] items-center gap-2 rounded-small py-1.5 pr-4 pl-2 outline-none select-none data-highlighted:bg-picked"
                 >
                   <BaseSelect.ItemIndicator>
                     <Check className="size-4.5" aria-hidden />

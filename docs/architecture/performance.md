@@ -84,6 +84,23 @@ U5 and U6 added motion to the shared parts, the route, the lists and the first p
 
 The pages grew by at most 4 KB. No animation library was added. New rows were measured with 50 rows in the list, because a list with older rows loaded does not update.
 
+## Results with the night street
+
+N5 gave every page its own drawing and its own form. The menu loaded the scripts of all pages in advance, so the overview grew from 470 to 517 KB, over its limit of 470. Now only the four pages that are opened often load in advance. The others load when a pointer or the keyboard reaches their link, or when the menu of a phone opens. On 2027-01-01:
+
+| Page       | All files | Scripts |
+| ---------- | --------: | ------: |
+| First page |    268 KB |  186 KB |
+| Sign in    |    232 KB |  170 KB |
+| Overview   |    438 KB |  340 KB |
+| Deliveries |    424 KB |  340 KB |
+
+N6 brought the street and the flying courier to the first page, which first grew to 291 KB, over its limit of 285. The code font was loaded in all its weights, although code only uses one. Without the others the font is 13 KB instead of 36, and the limit of the first page is now 272 KB.
+
+Then the overview loaded 340 KB of scripts before it could be used, over its limit of 315: the scripts of the other pages came while its own data was still on the way. Now the menu asks for them only once the open page has its data, and it is 305 KB.
+
+The courier flies for 600 ms. On a computer four times slower the longest frame was 17 ms, no frame was late, and closing the shop answered within 40 ms.
+
 ## A million events
 
 `pnpm test:large` fills a temporary database with a million events over 30 days in one project, 1.2 million deliveries and as many attempts, about 1 GB. Then it times what the dashboard asks for. It takes about a minute, and fails if a list takes over 100 ms or analytics over 400 ms. It does not run on GitHub, because it is only about time.

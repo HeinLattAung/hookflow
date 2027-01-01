@@ -5,10 +5,12 @@ import { ArrowLeft, CirclePause, CirclePlay, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Route, statusText } from '@/components/delivery-status';
+import { Route, StatusWord } from '@/components/delivery-status';
+import { Shop } from '@/components/drawings';
 import { EndpointForm, useEndpointChange } from '@/components/endpoint-form';
 import { Select } from '@/components/select';
 import { Confirm, Menu, SecretDialog } from '@/components/overlays';
+import { PageTop } from '@/components/page-top';
 import { ReplayFailures } from '@/components/replay-failures';
 import { Fetching, isMissing, Missing } from '@/components/states';
 import { RowLink } from '@/components/table';
@@ -28,11 +30,12 @@ import {
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { UrlInTitle } from '@/components/url';
-import { duration, fullTime, shortUrl } from '@/lib/format';
-import { onlyEndpoint, summarize } from '@/lib/timetable';
+import { clockTime, duration, fullTime, shortUrl } from '@/lib/format';
+import { doorOf, onlyEndpoint, summarize } from '@/lib/timetable';
 import type { Delivery, Endpoint, EndpointDetail, Page } from '@/lib/types';
-import { useAnalytics } from '@/lib/use-analytics';
-import { useProject } from '@/lib/use-project';
+import { useAnalytics, useLastHour } from '@/lib/use-analytics';
+import { useLastAnswer } from '@/lib/use-last-answer';
+import { useEndpoints, useProject } from '@/lib/use-project';
 
 type Open = 'edit' | 'rotate' | 'disable' | 'delete';
 
@@ -45,18 +48,16 @@ export function EndpointPage() {
     queryKey: [projectId, 'endpoints', endpointId],
     queryFn: () => api<EndpointDetail>(`${path}/endpoints/${endpointId}`),
   });
+  // Asked for at once, and shown together: nothing moves once it can be read.
+  const figures = { ...useAnalytics(), hour: useLastHour() };
+  const { isLoading } = useEndpoints();
   if (query.data) {
-    return (
-      <>
-        <Link
-          href={all}
-          className="-mt-2 mb-3 inline-flex min-h-9 items-center gap-2 text-soft hover:text-ink pointer-coarse:min-h-11"
-        >
-          <ArrowLeft className="size-4.5" aria-hidden />
-          All endpoints
-        </Link>
-        <Details endpoint={query.data} />
-      </>
+    return isLoading ||
+      figures.analytics.isLoading ||
+      figures.hour.isLoading ? (
+      <Loading />
+    ) : (
+      <Details endpoint={query.data} {...figures} />
     );
   }
   return isMissing(query.error) ? (
@@ -72,8 +73,18 @@ export function EndpointPage() {
   );
 }
 
-function Details({ endpoint }: { endpoint: EndpointDetail }) {
-  const { can } = useProject();
+function Details({
+  endpoint,
+  analytics,
+  hour,
+  period,
+  picker,
+}: {
+  endpoint: EndpointDetail;
+  hour: ReturnType<typeof useLastHour>;
+} & ReturnType<typeof useAnalytics>) {
+  const { projectId, can } = useProject();
+  const { shopOf } = useEndpoints();
   const [open, setOpen] = useState<Open>();
   const close = () => setOpen(undefined);
   const canEdit = can('developer');
@@ -84,44 +95,108 @@ function Details({ endpoint }: { endpoint: EndpointDetail }) {
       api(`${path}/${id}`, { method: 'PATCH', body: { enabled: true } }),
     () => toast('The endpoint gets webhooks again'),
   );
+  const shop = shopOf(id);
+  const door =
+    enabled && hour.data
+      ? doorOf(hour.data, id)
+      : { isClosed: !enabled, isDisabled: !enabled };
+  const isShut = enabled && door.isClosed;
+  const answer = useLastAnswer(id, isShut);
+  const data = analytics.data && onlyEndpoint(analytics.data, id);
+  const { text, failures, failuresText } = data
+    ? summarize(data, period)
+    : { text: '', failures: 0, failuresText: '' };
+  const deliveries = `/projects/${projectId}/deliveries`;
   return (
     <div className="@container">
-      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-        <h1 className="min-w-0 flex-[1_1_20rem] text-title-phone font-semibold [overflow-wrap:anywhere] sm:text-title">
-          <UrlInTitle url={url} />
-        </h1>
-        {canEdit && (
-          <div className="flex gap-2">
-            <Button onClick={() => setOpen('edit')}>Edit</Button>
-            <Menu
-              items={[
-                ...(enabled
-                  ? [
-                      {
-                        text: 'Disable endpoint',
-                        icon: CirclePause,
-                        onSelect: () => setOpen('disable'),
-                      },
-                    ]
-                  : []),
-                {
-                  text: 'Delete endpoint',
-                  icon: Trash2,
-                  danger: true,
-                  onSelect: () => setOpen('delete'),
-                },
-              ]}
+      <PageTop
+        size="text-detail"
+        before={
+          <Link
+            href={`/projects/${projectId}/endpoints`}
+            className="-mt-2 mb-2 inline-flex min-h-11 items-center gap-2 font-semibold hover:underline"
+          >
+            <ArrowLeft className="size-4.5" aria-hidden />
+            All endpoints
+          </Link>
+        }
+        title={<UrlInTitle url={url} />}
+        action={
+          canEdit && (
+            <div className="flex gap-2">
+              <Button onClick={() => setOpen('edit')}>Edit</Button>
+              <Menu
+                items={[
+                  ...(enabled
+                    ? [
+                        {
+                          text: 'Disable endpoint',
+                          icon: CirclePause,
+                          onSelect: () => setOpen('disable'),
+                        },
+                      ]
+                    : []),
+                  {
+                    text: 'Delete endpoint',
+                    icon: Trash2,
+                    danger: true,
+                    onSelect: () => setOpen('delete'),
+                  },
+                ]}
+              />
+            </div>
+          )
+        }
+        drawing={
+          shop && (
+            <Shop
+              {...shop}
+              isOpen={!door.isClosed}
+              className="h-44 max-sm:hidden lg:h-48"
             />
-          </div>
-        )}
-      </div>
-      {!enabled && (
-        <div className="my-4 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-code bg-tint px-4 py-3">
-          <p className="min-w-0 flex-[1_1_16rem]">
-            <span className="font-medium">Disabled.</span> Events that arrive
-            now are not sent here, and also not later.
+          )
+        }
+      >
+        {enabled ? (
+          <p className="mt-3 max-w-prose text-lead text-soft">
+            {isShut && (
+              <span className="font-semibold text-bad">
+                {door.since
+                  ? `Closed since ${clockTime(new Date(door.since).toISOString())}`
+                  : 'Closed'}
+                {answer && (
+                  <span className="appears">
+                    {': '}
+                    <Link href={answer.href} className="tap underline">
+                      {answer.text}
+                    </Link>
+                    , <Time value={answer.time} />
+                  </span>
+                )}
+                {'. '}
+              </span>
+            )}
+            {failures > 0 && (
+              <>
+                <span className="font-semibold text-bad">
+                  {failuresText}{' '}
+                  {failures === 1 ? 'delivery needs' : 'deliveries need'} you
+                </span>
+                {'. '}
+              </>
+            )}
+            {text}
+            {data?.responseMs &&
+              ` It typically answers in ${duration(data.responseMs.p50)}.`}
           </p>
-          {canEdit && (
+        ) : (
+          <p className="mt-3 max-w-prose text-lead text-soft">
+            <span className="font-semibold text-ink">Disabled.</span> Events
+            that arrive now are not sent here, and also not later.
+          </p>
+        )}
+        {!enabled && canEdit && (
+          <div className="mt-5 space-y-3">
             <Button
               kind="primary"
               busy={enable.isPending}
@@ -130,15 +205,41 @@ function Details({ endpoint }: { endpoint: EndpointDetail }) {
               <CirclePlay aria-hidden />
               Enable endpoint
             </Button>
-          )}
-          <Notice error={enable.error} />
-        </div>
-      )}
-      <div className="space-y-10">
-        <Health endpoint={endpoint} />
+            <Notice error={enable.error} />
+          </div>
+        )}
+        {failures > 0 && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            <ButtonLink
+              kind={enabled ? 'primary' : 'secondary'}
+              href={`${deliveries}?status=dead&latest=true&endpointId=${id}`}
+            >
+              See the failures
+            </ButtonLink>
+            <ReplayFailures
+              endpointId={id}
+              text={`Send ${failuresText} again`}
+            />
+          </div>
+        )}
+      </PageTop>
+      <div className="space-y-12">
+        {data ? (
+          <Timetable
+            analytics={data}
+            endpoints={[{ id, url, shop, door }]}
+            hrefOf={({ deliveryId }) =>
+              `${deliveries}${deliveryId ? `/${deliveryId}` : ''}?endpointId=${id}`
+            }
+          >
+            {picker}
+          </Timetable>
+        ) : (
+          <Fetching query={analytics} />
+        )}
         <Recent endpoint={endpoint} />
         <section>
-          <h2 className="mb-3 text-section font-semibold">Settings</h2>
+          <h2 className="mb-3 headline text-section">Settings</h2>
           <Facts>
             <Fact name="URL">{url}</Fact>
             <Fact name="Events">
@@ -165,62 +266,6 @@ function Details({ endpoint }: { endpoint: EndpointDetail }) {
   );
 }
 
-/** Whether someone must act, then the same timetable as on the overview. */
-function Health({ endpoint: { id, url } }: { endpoint: Endpoint }) {
-  const { projectId } = useProject();
-  const { analytics, period, picker } = useAnalytics();
-  const base = `/projects/${projectId}/deliveries`;
-  if (!analytics.data) {
-    return (
-      <div className="mt-6">
-        <Fetching query={analytics} />
-      </div>
-    );
-  }
-  const data = onlyEndpoint(analytics.data, id);
-  const { text, failures, failuresText } = summarize(data, period, () => '');
-  return (
-    <div>
-      <p className="mt-3 text-soft">
-        {text}
-        {data.responseMs &&
-          ` It typically answers in ${duration(data.responseMs.p50)}.`}
-      </p>
-      {failures > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-code bg-red-tint px-4 py-3">
-          <p className="min-w-0 flex-[1_1_16rem] font-medium text-red">
-            {failuresText}{' '}
-            {failures === 1 ? 'delivery needs' : 'deliveries need'} you
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <ReplayFailures
-              endpointId={id}
-              text={`Send ${failuresText} again`}
-            />
-            <ButtonLink
-              kind="primary"
-              href={`${base}?status=dead&latest=true&endpointId=${id}`}
-            >
-              See the failures
-            </ButtonLink>
-          </div>
-        </div>
-      )}
-      <div className="mt-10">
-        <Timetable
-          analytics={data}
-          endpoints={[{ id, url }]}
-          hrefOf={({ deliveryId }) =>
-            `${base}${deliveryId ? `/${deliveryId}` : ''}?endpointId=${id}`
-          }
-        >
-          {picker}
-        </Timetable>
-      </div>
-    </div>
-  );
-}
-
 function Recent({ endpoint: { id } }: { endpoint: Endpoint }) {
   const { projectId, path } = useProject();
   const base = `/projects/${projectId}/deliveries`;
@@ -233,7 +278,7 @@ function Recent({ endpoint: { id } }: { endpoint: Endpoint }) {
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6">
-        <h2 className="text-section font-semibold">Newest deliveries</h2>
+        <h2 className="headline text-section">Newest deliveries</h2>
         {!!query.data?.data.length && (
           <Link href={`${base}?endpointId=${id}`} className="tap underline">
             See all
@@ -252,7 +297,7 @@ function Recent({ endpoint: { id } }: { endpoint: Endpoint }) {
             {query.data.data.map((delivery) => (
               <li
                 key={delivery.id}
-                className="relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-3 px-3 py-2.5 hover:bg-tint"
+                className="relative grid grid-cols-[minmax(0,1fr)_auto_7.5rem] items-center gap-3 px-3 py-2.5 hover:bg-tint"
               >
                 <span className="min-w-0">
                   <span className="block truncate">
@@ -260,10 +305,8 @@ function Recent({ endpoint: { id } }: { endpoint: Endpoint }) {
                       {delivery.eventType}
                     </RowLink>
                   </span>
-                  <span
-                    className={`text-small ${delivery.status === 'dead' ? 'text-red' : 'text-soft'}`}
-                  >
-                    {statusText(delivery.status)}
+                  <span className="text-small font-semibold">
+                    <StatusWord status={delivery.status} />
                   </span>
                 </span>
                 <Route {...delivery} />
@@ -300,7 +343,7 @@ function Secret({
   const last = old.at(-1);
   return (
     <section>
-      <h2 className="text-section font-semibold">Signing secret</h2>
+      <h2 className="headline text-section">Signing secret</h2>
       <p className="mt-2 max-w-prose text-soft">
         HookFlow signs every webhook with it, so that your receiver can refuse
         requests from anyone else. It was shown once, when it was created
@@ -326,7 +369,7 @@ function Secret({
         </Button>
       )}
       <details className="mt-4">
-        <summary className="w-fit cursor-pointer py-1 font-medium pointer-coarse:py-2.5">
+        <summary className="w-fit cursor-pointer py-1 font-semibold pointer-coarse:py-2.5">
           How to check the signature
         </summary>
         <div className="mt-3 max-w-prose space-y-3">

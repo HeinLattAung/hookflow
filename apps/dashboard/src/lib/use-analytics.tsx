@@ -1,4 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+} from '@tanstack/react-query';
 import { Segments } from '@/components/segments';
 import { api } from './api';
 import type { Analytics } from './types';
@@ -13,20 +17,34 @@ const PERIODS: Record<string, { name: string; refreshMs: number }> = {
   '30d': { name: '30 days', refreshMs: 30_000 },
 };
 
-/** The numbers of the period in the URL, and the control that changes it. */
-export function useAnalytics() {
-  const { projectId, path } = useProject();
-  const { filters, set } = useFilters('range');
-  const range = filters.range in PERIODS ? filters.range : '24h';
-  const { name, refreshMs } = PERIODS[range]!;
-  const analytics = useQuery({
+const analyticsOf = (projectId: string, range: string) =>
+  queryOptions({
     queryKey: [projectId, 'analytics', range],
     queryFn: () => {
       const utcOffset = -new Date().getTimezoneOffset();
       return api<Analytics>(
-        `${path}/analytics?range=${range}&utcOffset=${utcOffset}`,
+        `/v1/projects/${projectId}/analytics?range=${range}&utcOffset=${utcOffset}`,
       );
     },
+  });
+
+/** What is going on now, whatever period is shown. */
+export function useLastHour() {
+  const { projectId } = useProject();
+  return useQuery({
+    ...analyticsOf(projectId, '1h'),
+    refetchInterval: PERIODS['1h']!.refreshMs,
+  });
+}
+
+/** The numbers of the period in the URL, and the control that changes it. */
+export function useAnalytics(standard = '24h') {
+  const { projectId } = useProject();
+  const { filters, set } = useFilters('range');
+  const range = filters.range in PERIODS ? filters.range : standard;
+  const { name, refreshMs } = PERIODS[range]!;
+  const analytics = useQuery({
+    ...analyticsOf(projectId, range),
     refetchInterval: refreshMs,
     placeholderData: keepPreviousData,
   });
@@ -38,7 +56,7 @@ export function useAnalytics() {
       <Segments
         label="Period"
         value={range}
-        onChange={(value) => set('range', value === '24h' ? '' : value)}
+        onChange={(value) => set('range', value === standard ? '' : value)}
         options={[
           ['1h', 'Hour'],
           ['24h', 'Day'],

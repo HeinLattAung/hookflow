@@ -4,8 +4,8 @@ import type { Analytics, Counts, LateDelivery } from './types';
 export const MAX_LINES = 12;
 
 const EDGE_MS = 60_000;
-/** Failures closer together than this belong to the same outage. */
-const OUTAGE_GAP_MS = 5 * 60_000;
+/** One failed attempt is no closed door. This long without success is. */
+const CLOSED_MS = 60_000;
 
 /** From the first attempt to the last one, or to the one that is to come. */
 export function spanOf(route: LateDelivery): { start: number; end: number } {
@@ -32,35 +32,121 @@ export function linesOf(routes: LateDelivery[]): number[] {
   });
 }
 
-/** Periods in which attempts of at least two deliveries failed. */
-export function outagesOf(
-  routes: LateDelivery[],
-): { start: number; end: number }[] {
-  const failures = routes
-    .flatMap(({ id, status, attemptTimes }) =>
-      (status === 'succeeded' ? attemptTimes.slice(0, -1) : attemptTimes).map(
-        (time) => ({ id, time: Date.parse(time) }),
-      ),
-    )
-    .sort((a, b) => a.time - b.time);
-  const groups: (typeof failures)[] = [];
-  for (const failure of failures) {
-    const group = groups.at(-1);
-    const last = group?.at(-1);
-    if (group && last && failure.time - last.time <= OUTAGE_GAP_MS) {
-      group.push(failure);
-    } else groups.push([failure]);
+type Lane = Analytics['endpoints'][number];
+
+/** The middle of a period. */
+const timeOf = (
+  index: number,
+  { since, bucketSeconds }: Pick<Analytics, 'since' | 'bucketSeconds'>,
+) => Date.parse(since) + (index + 0.5) * bucketSeconds * 1000;
+
+/**
+ * Everything that is known to have worked or failed, oldest first. What arrived
+ * at once is only counted for each period, so its time is the middle of that.
+ */
+function resultsOf(
+  { buckets, routes }: Pick<Lane, 'buckets' | 'routes'>,
+  hour: Pick<Analytics, 'since' | 'bucketSeconds'>,
+): { time: number; isOk: boolean }[] {
+  const results = buckets.flatMap(
+    ({ index, succeeded, late, dead, unfinished }) => {
+      const time = timeOf(index, hour);
+      if (succeeded > late) return [{ time, isOk: true }];
+      // Without routes, their times are not known any better.
+      return !routes && dead + unfinished > 0 ? [{ time, isOk: false }] : [];
+    },
+  );
+  for (const { status, attemptTimes } of routes ?? []) {
+    results.push(
+      ...attemptTimes.map((time, index) => ({
+        time: Date.parse(time),
+        isOk: status === 'succeeded' && index === attemptTimes.length - 1,
+      })),
+    );
   }
-  return groups
-    .filter((group) => new Set(group.map(({ id }) => id)).size > 1)
-    .map((group) => ({ start: group[0]!.time, end: group.at(-1)!.time }));
+  return results.sort((a, b) => a.time - b.time);
 }
+
+/** When an endpoint accepted nothing. `end` is null if that is still so. */
+export function closuresOf(
+  lane: Pick<Lane, 'buckets' | 'routes'>,
+  analytics: Pick<Analytics, 'since' | 'bucketSeconds'>,
+): { start: number; end: number | null }[] {
+  const closures: { start: number; end: number | null }[] = [];
+  let start: number | null = null;
+  let last = 0;
+  for (const { time, isOk } of resultsOf(lane, analytics)) {
+    if (isOk) {
+      if (start !== null && time - start >= CLOSED_MS) {
+        closures.push({ start, end: time });
+      }
+      start = null;
+    } else {
+      start ??= time;
+      last = time;
+    }
+  }
+  if (start !== null && last - start >= CLOSED_MS) {
+    closures.push({ start, end: null });
+  }
+  return closures;
+}
+
+export interface Door {
+  isClosed: boolean;
+  /** Unknown if it is only closed because nothing else was tried since. */
+  since?: number;
+  /** Closed on purpose. */
+  isDisabled?: boolean;
+}
+
+/**
+ * Whether an endpoint accepts webhooks now, from the analytics of the last hour.
+ * One that got nothing in that time is taken for open: nobody knows better.
+ */
+export function doorOf(analytics: Analytics, id: string): Door {
+  const lane = analytics.endpoints.find(({ endpointId }) => endpointId === id);
+  if (!lane) return { isClosed: false };
+  const closure = closuresOf(lane, analytics).at(-1);
+  if (closure?.end === null) return { isClosed: true, since: closure.start };
+  // Too early to tell, but HookFlow gave up on something, nobody has sent it
+  // again, and nothing arrived since.
+  const hasFailures = analytics.openFailures.some(
+    ({ endpointId }) => endpointId === id,
+  );
+  const results = resultsOf(lane, analytics);
+  const lastOk = results.findLast(({ isOk }) => isOk)?.time ?? 0;
+  const gaveUp = lane.routes
+    ? lane.routes.some(
+        ({ status, attemptTimes }) =>
+          status === 'dead' &&
+          attemptTimes.some((time) => Date.parse(time) > lastOk),
+      )
+    : lane.buckets.some(
+        ({ index, dead }) => dead > 0 && timeOf(index, analytics) > lastOk,
+      );
+  return { isClosed: hasFailures && gaveUp };
+}
+
+/** The delivery whose attempt failed last, for the reason of a closed door. */
+export const lastFailureOf = (
+  analytics: Analytics,
+  id: string,
+): LateDelivery | undefined =>
+  analytics.endpoints
+    .find(({ endpointId }) => endpointId === id)
+    ?.routes?.filter(
+      ({ status, attemptTimes }) =>
+        status !== 'succeeded' && attemptTimes.length > 0,
+    )
+    .toSorted((a, b) =>
+      b.attemptTimes.at(-1)!.localeCompare(a.attemptTimes.at(-1)!),
+    )[0];
 
 const MANY = 1000;
 const number = (value: number) => value.toLocaleString('en');
 
 export interface Summary {
-  title: string;
   text: string;
   failures: number;
   /** For a button, for example "10" or "1,000+". */
@@ -69,23 +155,14 @@ export interface Summary {
   endpointId: string | undefined;
 }
 
-/** Answers "is everything fine?" in one sentence, and the period in another. */
+/** What waits for someone, and a sentence about the period. */
 export function summarize(
   { openFailures, deliveries, events }: Analytics,
   period: string,
-  nameOf: (endpointId: string) => string,
 ): Summary {
   const failures = openFailures.reduce((sum, { count }) => sum + count, 0);
   const [first] = openFailures;
   const endpointId = openFailures.length === 1 ? first?.endpointId : undefined;
-  const count = failures >= MANY ? `${number(MANY)} or more` : number(failures);
-  const title =
-    failures === 0
-      ? 'Nothing needs you'
-      : `${count} ${failures === 1 ? 'delivery' : 'deliveries'} did not ${
-          endpointId ? `reach ${nameOf(endpointId)}` : 'arrive'
-        }`;
-
   const { succeeded, late, unfinished, dead, canceled } = deliveries;
   const total = succeeded + unfinished + dead + canceled;
   const arrived =
@@ -108,12 +185,29 @@ export function summarize(
         ? `In the last ${period}, no endpoint wanted the events that arrived.`
         : `No events arrived in the last ${period}.`;
   return {
-    title,
     text,
     failures,
     failuresText: failures >= MANY ? `${number(MANY)}+` : number(failures),
     endpointId,
   };
+}
+
+/** Answers "who needs help?" in one short sentence. */
+export function titleOf(
+  { failures, failuresText, endpointId }: Summary,
+  /** The signs of the shops that are closed. */
+  closed: string[],
+  signOf: (endpointId: string) => string,
+): string {
+  if (closed.length > 1) {
+    return `${closed.length} shops are not answering the door`;
+  }
+  if (closed.length === 1) return `${closed[0]} is not answering the door`;
+  if (failures === 0) return 'Nothing needs you';
+  const what = `${failuresText} ${failures === 1 ? 'delivery' : 'deliveries'}`;
+  return endpointId
+    ? `${signOf(endpointId)} missed ${what}`
+    : `${what} did not arrive`;
 }
 
 const NO_COUNTS: Counts = {

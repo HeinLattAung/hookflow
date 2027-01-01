@@ -1,8 +1,10 @@
 'use client';
 
+import { Book } from '@/components/page-drawings';
+import { Lead, PageTop } from '@/components/page-top';
 import { Select } from '@/components/select';
 import { Fetching } from '@/components/states';
-import { Button, Empty, Heading, LoadMore, Panel } from '@/components/ui';
+import { Button, Empty, LoadMore, Panel } from '@/components/ui';
 import { sentenceOf } from '@/lib/audit';
 import { clockTime, dayName, fullTime } from '@/lib/format';
 import type { AuditEntry, Organization } from '@/lib/types';
@@ -14,15 +16,16 @@ export function AuditLog() {
   const { organization, can } = useProject();
   return (
     <>
-      <Heading title="Audit log" />
-      {organization &&
-        (can('admin') ? (
-          <Log organization={organization} />
-        ) : (
-          <p className="text-soft">
-            Only admins and owners can see who changed what.
-          </p>
-        ))}
+      <PageTop title="Audit log" drawing={<Book />}>
+        {organization && (
+          <Lead>
+            {can('admin')
+              ? `Who changed what in ${organization.name}, in all its projects.`
+              : 'Only admins and owners can see who changed what.'}
+          </Lead>
+        )}
+      </PageTop>
+      {organization && can('admin') && <Log organization={organization} />}
     </>
   );
 }
@@ -36,11 +39,8 @@ function Log({ organization }: { organization: Organization }) {
   );
   const days = Map.groupBy(rows ?? [], ({ createdAt }) => dayName(createdAt));
   return (
-    <>
-      <div className="-mt-3 mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <p className="text-soft">
-          Who changed what in {organization.name}, in all its projects.
-        </p>
+    <div className="max-w-5xl">
+      <div className="mb-6">
         <Select
           label="About"
           hideLabel
@@ -74,10 +74,8 @@ function Log({ organization }: { organization: Organization }) {
           </Empty>
         )}
         {[...days].map(([day, rows]) => (
-          <section key={day} className="mb-6">
-            <h2 className="px-3 pb-2 text-small font-medium text-soft">
-              {day}
-            </h2>
+          <section key={day} className="mb-10">
+            <h2 className="headline px-3 pb-3 text-section">{day}</h2>
             <ul className="divide-y divide-line border-y border-line">
               {rows.map((entry) => (
                 <Entry key={entry.id} entry={entry} />
@@ -87,7 +85,7 @@ function Log({ organization }: { organization: Organization }) {
         ))}
         <LoadMore query={entries} />
       </Panel>
-    </>
+    </div>
   );
 }
 
@@ -97,12 +95,12 @@ function Entry({ entry }: { entry: AuditEntry }) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 px-3 py-3">
       <p className="[overflow-wrap:anywhere]">
-        <span className="font-medium">{actor?.name ?? 'An API key'}</span>{' '}
+        <span className="font-semibold">{actor?.name ?? 'An API key'}</span>{' '}
         {before}
         {target && (
           <>
             {' '}
-            <span className="font-medium">{target}</span>
+            <span className="font-semibold">{target}</span>
           </>
         )}
         {after && ` ${after}`}

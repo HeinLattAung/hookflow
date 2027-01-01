@@ -30,22 +30,24 @@ test('a member is added, promoted, leaves, and the log tells it', async ({
 
   // Someone without an account first, then with the keyboard alone.
   await page.getByRole('button', { name: 'Add member' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Email').fill('nobody@example.com');
-  await dialog.getByRole('button', { name: 'Add member' }).click();
-  await expect(dialog.getByText('Nobody has an account')).toBeVisible();
-  await dialog.getByLabel('Email').fill(friend.email);
+  const form = page.getByRole('region', { name: 'Add member' });
+  await form.getByLabel('Email').fill('nobody@example.com');
+  await form.getByRole('button', { name: 'Add member' }).click();
+  await expect(form.getByText('Nobody has an account')).toBeVisible();
+  await form.getByLabel('Email').fill(friend.email);
   await page.keyboard.press('Tab');
-  await expect(dialog.getByLabel('Developer')).toBeFocused();
+  await expect(form.getByLabel('Developer')).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expect(dialog.getByLabel('Viewer')).toBeChecked();
+  await expect(form.getByLabel('Viewer')).toBeChecked();
   await page.keyboard.press('Enter');
-  await expect(dialog).toBeHidden();
+  await expect(form).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Add member' })).toBeFocused();
   const koKo = people.filter({ hasText: 'Ko Ko' });
   await expect(koKo).toContainText('Viewer');
 
   await koKo.getByRole('button', { name: 'More for Ko Ko' }).click();
   await page.getByRole('menuitem', { name: 'Change role' }).click();
+  const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Admin').check();
   await dialog.getByRole('button', { name: 'Change role' }).click();
   await expect(koKo).toContainText('Admin');

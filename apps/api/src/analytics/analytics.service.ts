@@ -185,7 +185,7 @@ export class AnalyticsService {
    * Failures that nobody has sent again, whenever they happened. Endpoints that
    * are disabled or deleted are left out, like in a bulk replay.
    */
-  private openFailures(projectId: string) {
+  openFailures(projectId: string) {
     return this.prisma.$queryRaw<{ endpointId: string; count: number }[]>`
       SELECT endpoint_id AS "endpointId", count(*)::int AS count
       FROM (

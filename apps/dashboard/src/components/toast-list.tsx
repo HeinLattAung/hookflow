@@ -29,18 +29,18 @@ function List() {
         swipeDirection="right"
         className="floats message rounded-control"
       >
-        <Toast.Content className="flex items-start gap-2.5 p-3">
+        <Toast.Content className="flex items-start gap-2.5 p-3.5">
           <Icon
-            className={`mt-0.5 size-4.5 shrink-0 ${failed ? 'text-red' : 'text-soft'}`}
+            className={`mt-0.5 size-4.5 shrink-0 ${failed ? 'text-bad' : 'text-good'}`}
             aria-hidden
           />
           <Toast.Title
             render={<p />}
-            className="min-w-0 flex-1 font-medium break-words"
+            className="min-w-0 flex-1 font-semibold break-words"
           />
           <Toast.Close
             aria-label="Close"
-            className="-m-1.5 grid size-9 shrink-0 place-items-center rounded-code hover:bg-tint pointer-coarse:size-11"
+            className="-m-2.5 grid size-11 shrink-0 place-items-center rounded-small hover:bg-tint"
           >
             <X className="size-4.5" aria-hidden />
           </Toast.Close>

@@ -2,7 +2,7 @@
 
 A webhook delivery platform, similar in concept to Svix. Applications send events to one API. HookFlow signs them, delivers them to every subscribed endpoint, and retries or replays the ones that fail.
 
-![A receiver breaks and its webhook is replayed. Then the worker is killed in the middle of a delivery, and a new one finishes it.](docs/media/demo.gif)
+![A pigeon knocks at a closed shop until it opens. Then, in the real app, a receiver breaks and its webhook is replayed. Last, the worker is killed in the middle of a delivery, and a new one finishes it.](docs/media/demo.gif)
 
 **[See the public page](https://hookflow-khaki.vercel.app)**. It is only the front page: the app itself runs on your own computer.
 
@@ -28,11 +28,11 @@ Every delivery has a route: the attempts, the waits between them and how it ende
   <img src="docs/media/delivery-light.png" alt="A list of deliveries. The open one failed three times with 503, and arrived at the fourth attempt after 3 minutes and 15 seconds.">
 </picture>
 
-The overview says first whether someone must act. Below it, all endpoints share one clock, so an outage is easy to see.
+Every endpoint is a shop. The overview says first whether one of them is closed, and why. Below it, all endpoints share one clock, so an outage is easy to see.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/overview-dark.png">
-  <img src="docs/media/overview-light.png" alt="The overview, titled Nothing needs you. Two endpoints over 24 hours, one of them with an outage marked in red. The data is invented.">
+  <img src="docs/media/overview-light.png" alt="The overview, titled Warehouse is not answering the door, with a shop whose shutter is down and the answer 404. Below it, two endpoints over the last hour. The history is invented.">
 </picture>
 
 ## Built with
@@ -60,7 +60,7 @@ pnpm db:migrate  # creates the tables
 pnpm dev         # dashboard, API and worker
 ```
 
-Open http://localhost:3000. The first page has a sample delivery that you can break and repair. Create an account and a project, and a guide leads to the first webhook. Or run `pnpm demo` in a second terminal: it sends a real webhook to a receiver on your computer, which fails once, so you also see a retry. `pnpm demo:seed` adds a demo account with sample data; its login is at the top of `tests/demo/seed.ts`.
+Open http://localhost:3000. The first page has a shop that you can close and open, to watch how a delivery fails and recovers. Create an account and a project, and a guide leads to the first webhook. Or run `pnpm demo` in a second terminal: it sends a real webhook to a receiver on your computer, which fails once, so you also see a retry. `pnpm demo:seed` adds a demo account with sample data; its login is at the top of `tests/demo/seed.ts`.
 
 | Service       | Address                                           |
 | ------------- | ------------------------------------------------- |

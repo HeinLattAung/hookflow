@@ -7,7 +7,7 @@ import { later } from './later';
 import { Button } from './ui';
 
 export const BACKDROP =
-  'dims fixed inset-0 bg-frame/50 supports-[-webkit-touch-callout:none]:absolute supports-[-webkit-touch-callout:none]:min-h-dvh';
+  'dims fixed inset-0 bg-night/60 supports-[-webkit-touch-callout:none]:absolute supports-[-webkit-touch-callout:none]:min-h-dvh';
 
 const dialogs = () => import('./dialogs');
 export const Dialog = later(() => dialogs().then(({ Dialog }) => Dialog));
@@ -17,20 +17,20 @@ export const SecretDialog = later(() =>
 );
 
 /**
- * The buttons at the end of a dialog, the main one last. They stay in sight
- * where the dialog is higher than the screen.
+ * The buttons at the end of a dialog or a band, the main one last. Those of a
+ * dialog stay in sight where it is higher than the screen.
  */
 export const Actions = ({ children }: { children: ReactNode }) => (
   <div
     data-actions
-    className="sticky bottom-0 z-1 -mx-6 -mt-3 bg-ground px-6 pt-3 pb-6 flex flex-wrap justify-end gap-2"
+    className="sticky bottom-0 z-1 -mx-6 -mt-3 flex flex-wrap justify-end gap-2 bg-ground px-6 pt-3 pb-6 in-data-band:static in-data-band:m-0 in-data-band:justify-start in-data-band:bg-transparent in-data-band:p-0"
   >
     {children}
   </div>
 );
 
 export const MENU_ITEM =
-  'flex min-h-9 cursor-default items-center gap-2.5 rounded-code py-1.5 pr-4 pl-2.5 outline-none select-none data-highlighted:bg-picked pointer-coarse:min-h-11';
+  'flex min-h-11 cursor-default items-center gap-2.5 rounded-small py-1.5 pr-4 pl-2.5 outline-none select-none data-highlighted:bg-picked';
 
 /** The floating part of a menu, for the content of a `Menu.Root`. */
 export const MenuPopup = ({
@@ -83,7 +83,7 @@ export function Menu({
           <BaseMenu.Item
             key={text}
             onClick={onSelect}
-            className={`${MENU_ITEM} ${danger ? 'text-red not-first:mt-1' : ''}`}
+            className={`${MENU_ITEM} ${danger ? 'text-bad not-first:mt-1' : ''}`}
           >
             {Icon && <Icon className="size-4.5" aria-hidden />}
             {text}

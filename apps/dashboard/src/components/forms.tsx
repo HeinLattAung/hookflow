@@ -10,9 +10,9 @@ import {
 } from 'react';
 
 export const CONTROL =
-  'min-h-9 rounded-control border border-control bg-ground text-body disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:text-field';
-const INPUT = `${CONTROL} w-full px-3 py-1.5 placeholder:text-soft read-only:bg-tint aria-invalid:border-red`;
-export const LABEL = 'mb-1.5 block text-small font-medium';
+  'edged min-h-12 rounded-control bg-ground text-body text-ink disabled:cursor-not-allowed disabled:opacity-50';
+const INPUT = `${CONTROL} w-full px-3.5 py-1.5 placeholder:text-ink/70 read-only:bg-tint aria-invalid:border-red`;
+export const LABEL = 'mb-1.5 block font-semibold';
 
 export function Field({
   label,
@@ -54,7 +54,7 @@ export function Field({
         <p
           id={`${id}-note`}
           role={error && 'alert'}
-          className={`mt-1.5 flex gap-1.5 text-small ${error ? 'text-red' : 'text-soft'}`}
+          className={`mt-1.5 flex gap-1.5 text-small ${error ? 'text-bad' : 'text-soft'}`}
         >
           {error && (
             <CircleAlert className="mt-px size-4.5 shrink-0" aria-hidden />
@@ -73,15 +73,15 @@ export function Checkbox({
   children: ReactNode;
 }) {
   return (
-    <label className="inline-flex min-h-9 items-center gap-2.5 has-disabled:opacity-50 pointer-coarse:min-h-11">
-      <span className="relative grid size-4.5 shrink-0 place-items-center">
+    <label className="inline-flex min-h-11 items-center gap-2.5 has-disabled:opacity-50">
+      <span className="relative grid size-6 shrink-0 place-items-center">
         <input
           type="checkbox"
           {...props}
-          className="peer absolute inset-0 appearance-none rounded-code border border-control bg-ground checked:border-action checked:bg-action"
+          className="peer absolute inset-0 appearance-none rounded-small edged bg-ground checked:border-action checked:bg-action"
         />
         <Check
-          className="pointer-events-none relative size-3.5 scale-50 text-on-action opacity-0 transition-[opacity,scale] duration-150 ease-out peer-checked:scale-100 peer-checked:opacity-100"
+          className="pointer-events-none relative size-4 scale-50 text-on-action opacity-0 transition-[opacity,scale] duration-150 ease-out peer-checked:scale-100 peer-checked:opacity-100"
           strokeWidth={3}
           aria-hidden
         />
@@ -107,11 +107,11 @@ export function Choices<T extends string>({
   return (
     <fieldset>
       <legend className={LABEL}>{label}</legend>
-      <div className="space-y-1">
+      <div>
         {options.map((option) => (
           <label
             key={option.value}
-            className="-mx-2 grid min-h-11 grid-cols-[1.125rem_1fr] items-start gap-x-2.5 rounded-control px-2 py-1.5 hover:bg-tint"
+            className="-mx-2 grid min-h-11 grid-cols-[1.5rem_1fr] items-start gap-x-2.5 rounded-control px-2 py-2.5 hover:bg-tint in-[.framed]:hover:bg-white/15"
           >
             <input
               type="radio"
@@ -121,10 +121,10 @@ export function Choices<T extends string>({
               onChange={() => onChange(option.value)}
               aria-describedby={`${name}-${option.value}`}
               aria-label={option.name}
-              className="mt-0.5 size-4.5 appearance-none rounded-full border border-control bg-ground checked:border-5 checked:border-action"
+              className="size-6 appearance-none rounded-full edged bg-ground checked:border-7 checked:border-action in-[.framed]:checked:bg-night"
             />
             <span>
-              <span className="font-medium">{option.name}</span>
+              <span className="font-semibold">{option.name}</span>
               <span
                 id={`${name}-${option.value}`}
                 className="block text-small text-soft"

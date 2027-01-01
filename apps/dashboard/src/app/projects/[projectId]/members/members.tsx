@@ -4,19 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut, UserMinus, UserPen } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { Band, BandButton } from '@/components/band';
 import { Choices, Field } from '@/components/forms';
 import { Actions, Confirm, Dialog, Menu } from '@/components/overlays';
+import { Cap, Caps } from '@/components/page-drawings';
+import { Lead, PageTop } from '@/components/page-top';
 import { Fetching } from '@/components/states';
 import { toast } from '@/components/toasts';
-import {
-  Button,
-  Fact,
-  Facts,
-  Heading,
-  Notice,
-  Panel,
-  Time,
-} from '@/components/ui';
+import { Button, Fact, Facts, Notice, Panel, Time } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { byRole, canManage, roleName, ROLES } from '@/lib/roles';
 import type { Member, Organization, Role } from '@/lib/types';
@@ -40,47 +35,54 @@ export function Members() {
     member: Member;
   }>();
   const close = () => setOpen(undefined);
+  const isAdding = can('admin') && !!filters.new;
   const owners = members.data?.filter(({ role }) => role === 'owner').length;
   return (
     <>
-      <Heading title="Members">
-        {can('admin') && (
-          <Button kind="primary" onClick={() => set('new', 'true')}>
-            Add member
-          </Button>
+      <PageTop
+        title="Members"
+        action={
+          can('admin') && (
+            <BandButton isOpen={isAdding} onOpen={() => set('new', 'true')}>
+              Add member
+            </BandButton>
+          )
+        }
+        drawing={<Caps />}
+      >
+        {organization && (
+          <Lead>They can open every project of {organization.name}.</Lead>
         )}
-      </Heading>
-      {organization && (
-        <p className="-mt-3 mb-6 text-soft">
-          They can open every project of {organization.name}.
-        </p>
+      </PageTop>
+      {isAdding && organization && (
+        <AddMember organization={organization} onClose={() => set('new', '')} />
       )}
       <Fetching query={members} />
       {members.data && organization && (
-        <Panel>
-          <ul
-            aria-label="Members"
-            className="divide-y divide-line border-y border-line"
-          >
-            {members.data.toSorted(byRole).map((member) => (
-              <Item
-                key={member.userId}
-                member={member}
-                myRole={organization.role}
-                isMe={member.userId === user.data?.id}
-                isLastOwner={member.role === 'owner' && owners === 1}
-                onOpen={(what) => setOpen({ what, member })}
-              />
-            ))}
-          </ul>
-        </Panel>
+        <div className="max-w-5xl">
+          <Panel>
+            <ul
+              aria-label="Members"
+              className="divide-y divide-line border-y border-line"
+            >
+              {members.data.toSorted(byRole).map((member) => (
+                <Item
+                  key={member.userId}
+                  member={member}
+                  myRole={organization.role}
+                  isMe={member.userId === user.data?.id}
+                  isLastOwner={member.role === 'owner' && owners === 1}
+                  onOpen={(what) => setOpen({ what, member })}
+                />
+              ))}
+            </ul>
+          </Panel>
+        </div>
       )}
       {/* After the members, or it would be pushed down when they arrive. */}
       {(members.data ?? members.error) && (
         <section className="@container mt-10 max-w-2xl">
-          <h2 className="mb-3 text-section font-semibold">
-            What each role can do
-          </h2>
+          <h2 className="mb-3 headline text-section">What each role can do</h2>
           <Facts>
             {ROLES.map(({ role, name, text }) => (
               <Fact key={role} name={name}>
@@ -89,9 +91,6 @@ export function Members() {
             ))}
           </Facts>
         </section>
-      )}
-      {can('admin') && filters.new && organization && (
-        <AddMember organization={organization} onClose={() => set('new', '')} />
       )}
       {open?.what === 'role' && organization && (
         <ChangeRole
@@ -149,9 +148,12 @@ function Item({
       : []),
   ];
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_6rem_5.5rem]">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-3 py-4 sm:grid-cols-[auto_minmax(0,1fr)_6rem_5.5rem] sm:gap-x-5">
+      <span className="rounded-control bg-stage py-2 sm:px-1.5">
+        <Cap role={role} />
+      </span>
       <div className="min-w-0">
-        <p className="font-medium [overflow-wrap:anywhere]">
+        <p className="font-semibold [overflow-wrap:anywhere]">
           {name}
           {isMe && <span className="font-normal text-soft"> (you)</span>}
         </p>
@@ -169,7 +171,9 @@ function Item({
           </p>
         )}
       </div>
-      <p className="max-sm:order-last max-sm:col-span-2">{roleName(role)}</p>
+      <p className="max-sm:order-last max-sm:col-span-2 max-sm:col-start-2">
+        {roleName(role)}
+      </p>
       <div className="justify-self-end">
         {items.length > 0 && !isLastOwner && (
           <Menu label={`More for ${name}`} items={items} />
@@ -213,7 +217,7 @@ function AddMember({
   const hasNoAccount =
     add.error instanceof ApiError && add.error.status === 404;
   return (
-    <Dialog title="Add member" onClose={onClose}>
+    <Band title="Add member" onClose={onClose}>
       <form
         className="space-y-5"
         onSubmit={(event) => {
@@ -249,7 +253,7 @@ function AddMember({
           </Button>
         </Actions>
       </form>
-    </Dialog>
+    </Band>
   );
 }
 
@@ -293,7 +297,7 @@ function ChangeRole({ organization, member, isMe, onClose }: MemberProps) {
           options={choices(organization.role)}
         />
         {isMe && role !== member.role && (
-          <p className="font-medium">
+          <p className="font-semibold">
             You cannot take this back yourself. Another{' '}
             {member.role === 'owner' ? 'owner' : 'admin'} can.
           </p>

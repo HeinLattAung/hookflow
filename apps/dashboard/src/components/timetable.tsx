@@ -8,10 +8,17 @@ import {
   type ReactNode,
   useState,
 } from 'react';
-import { linesOf, MAX_LINES, outagesOf, spanOf } from '@/lib/timetable';
+import {
+  closuresOf,
+  type Door,
+  linesOf,
+  MAX_LINES,
+  spanOf,
+} from '@/lib/timetable';
 import type { Analytics, Counts, LateDelivery } from '@/lib/types';
 import { countAttempts, statusText } from './delivery-status';
-import { UrlInTitle } from './url';
+import { Shop } from './drawings';
+import { UrlInRow } from './url';
 
 /** From the bottom of a bar to its top. `late` is not part of `onTime`. */
 const PARTS: [
@@ -20,10 +27,10 @@ const PARTS: [
   color: string,
   count: (counts: Counts) => number,
 ][] = [
-  ['onTime', 'Delivered at once', 'bg-blue', (c) => c.succeeded - c.late],
-  ['late', 'Delivered late', 'border border-blue bg-blue/30', (c) => c.late],
+  ['onTime', 'Delivered at once', 'bg-green', (c) => c.succeeded - c.late],
+  ['late', 'Delivered late', 'border border-green bg-green/30', (c) => c.late],
   ['unfinished', 'Waiting', 'bg-amber', (c) => c.unfinished],
-  ['canceled', 'Canceled', 'bg-control', (c) => c.canceled],
+  ['canceled', 'Canceled', 'bg-soft', (c) => c.canceled],
   ['dead', 'Failed', 'bg-red', (c) => c.dead],
 ];
 const totalOf = (counts: Counts) =>
@@ -35,6 +42,9 @@ const SHOWN = 8;
 export interface TimetableEndpoint {
   id: string;
   url: string;
+  /** How it is drawn. A deleted one has no shop. */
+  shop?: { sign: string; number: number };
+  door?: Door;
 }
 
 /**
@@ -76,9 +86,7 @@ export function Timetable({
   const max = Math.max(
     1,
     ...lanes.flatMap(({ data, routes }) =>
-      (data?.buckets ?? []).map((bucket) =>
-        routes ? bucket.succeeded - bucket.late : totalOf(bucket),
-      ),
+      routes ? [] : (data?.buckets ?? []).map(totalOf),
     ),
   );
   const labels = buckets.flatMap(({ start }, index) =>
@@ -108,7 +116,7 @@ export function Timetable({
   return (
     <section className="@container">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h2 className="text-section font-semibold">Deliveries over time</h2>
+        <h2 className="headline text-section">Deliveries over time</h2>
         {children}
       </div>
       {/* Room for three lines, so that picking a time does not move the chart. */}
@@ -150,10 +158,10 @@ export function Timetable({
             aria-label={`Deliveries over time, ${buckets.length} periods. Use the left and right arrow keys, or show it as a table.`}
             onKeyDown={onKeyDown}
             onBlur={() => setActive(null)}
-            className="rounded-code outline-offset-4"
+            className="outline-offset-4"
           >
             <div
-              className="relative h-6 text-small text-soft @min-[40rem]:ml-48"
+              className="relative h-6 text-small text-soft @min-[40rem]:ml-60"
               aria-hidden
             >
               {labels.map(({ index, text }, position) => (
@@ -174,11 +182,11 @@ export function Timetable({
               .map(({ endpoint, data, routes, lines, height }) => (
                 <div
                   key={endpoint.id}
-                  className="border-t border-line last:border-b @min-[40rem]:grid @min-[40rem]:grid-cols-[12rem_minmax(0,1fr)]"
+                  className="border-t border-line last:border-b @min-[40rem]:grid @min-[40rem]:grid-cols-[15rem_minmax(0,1fr)]"
                 >
                   <LaneName
                     href={hrefOf({ endpointId: endpoint.id })}
-                    url={endpoint.url}
+                    endpoint={endpoint}
                     counts={data?.deliveries}
                   />
                   <div
@@ -210,6 +218,7 @@ export function Timetable({
                     {routes ? (
                       <Routes
                         analytics={analytics}
+                        lane={data!}
                         routes={routes}
                         lines={lines}
                         height={height}
@@ -223,7 +232,7 @@ export function Timetable({
                         .map(({ index }) => (
                           <span
                             key={index}
-                            className="absolute inset-y-0 bg-red-tint"
+                            className="absolute inset-y-0 bg-red/10"
                             style={{
                               left: placeOf(index),
                               width: placeOf(1),
@@ -231,15 +240,15 @@ export function Timetable({
                           />
                         ))
                     )}
-                    {data?.buckets.map(({ index, ...counts }) => (
-                      <Bar
-                        key={index}
-                        counts={counts}
-                        max={max}
-                        isTick={routes !== null}
-                        style={{ left: placeOf(index), width: placeOf(1) }}
-                      />
-                    ))}
+                    {!routes &&
+                      data?.buckets.map(({ index, ...counts }) => (
+                        <Bar
+                          key={index}
+                          counts={counts}
+                          max={max}
+                          style={{ left: placeOf(index), width: placeOf(1) }}
+                        />
+                      ))}
                   </div>
                 </div>
               ))}
@@ -247,7 +256,7 @@ export function Timetable({
           {lanes.length > SHOWN && (
             <button
               type="button"
-              className="mt-3 font-medium underline pointer-coarse:min-h-11"
+              className="mt-3 font-semibold underline pointer-coarse:min-h-11"
               onClick={() => setShowAll(!showAll)}
             >
               {showAll
@@ -257,7 +266,8 @@ export function Timetable({
           )}
           <Key
             analytics={analytics}
-            drawsRoutes={lanes.some(({ routes }) => routes?.length)}
+            drawsRoutes={lanes.some(({ routes }) => routes)}
+            hasLate={lanes.some(({ routes }) => routes?.length)}
             drawsTotals={lanes.some(({ data, routes }) => data && !routes)}
           />
         </>
@@ -268,11 +278,11 @@ export function Timetable({
 
 function LaneName({
   href,
-  url,
+  endpoint: { url, shop, door },
   counts,
 }: {
   href: string;
-  url: string;
+  endpoint: TimetableEndpoint;
   counts: Counts | undefined;
 }) {
   const total = counts ? totalOf(counts) : 0;
@@ -283,79 +293,173 @@ function LaneName({
         counts.canceled > 0 && `${count(counts.canceled)} canceled`,
       ].filter(Boolean)
     : [];
+  const isClosed = !!door?.isClosed;
   return (
-    <div className="min-w-0 pt-2.5 pointer-coarse:pt-0 @min-[40rem]:pr-4 @min-[40rem]:pb-2.5">
-      <Link
-        href={href}
-        title={url}
-        className="block font-medium [overflow-wrap:anywhere] hover:underline pointer-coarse:py-3"
-      >
-        {/* Inside, because a cut line would show in the space of the link. */}
-        <span className="line-clamp-2">
-          <UrlInTitle url={url} />
+    <div className="flex min-w-0 items-start gap-3 py-2.5 @min-[40rem]:pr-4">
+      {shop && (
+        <span className="rounded-small bg-stage p-1">
+          <Shop {...shop} sign="" isOpen={!isClosed} className="h-10" />
         </span>
-      </Link>
-      <p className="text-small text-soft">
-        {!!counts?.dead && (
-          <span className="font-medium text-red">
-            {count(counts.dead)} failed
+      )}
+      <div className="min-w-0 flex-1">
+        <Link href={href} title={url} className="tap block hover:underline">
+          {shop && (
+            <span className="block truncate font-semibold">{shop.sign}</span>
+          )}
+          <span
+            className={shop ? 'block text-small text-soft' : 'font-semibold'}
+          >
+            <UrlInRow url={url} />
           </span>
-        )}
-        {!!counts?.dead && notes.length > 0 && ', '}
-        {notes.join(', ')}
-        {total === 0 && 'No deliveries'}
-        {total > 0 && !counts?.dead && notes.length === 0 && 'All on time'}
-      </p>
+        </Link>
+        <p className="text-small text-soft">
+          {isClosed && (
+            <span
+              className={`block font-semibold ${door?.isDisabled ? '' : 'text-bad'}`}
+            >
+              {door?.isDisabled
+                ? 'Disabled'
+                : door?.since
+                  ? `Closed since ${time(new Date(door.since))}`
+                  : 'Closed'}
+            </span>
+          )}
+          {!!counts?.dead && (
+            <span className="font-semibold text-bad">
+              {count(counts.dead)} failed
+            </span>
+          )}
+          {!!counts?.dead && notes.length > 0 && ', '}
+          {notes.join(', ')}
+          {total === 0 && 'No deliveries'}
+          {total > 0 && !counts?.dead && notes.length === 0 && 'All on time'}
+        </p>
+      </div>
     </div>
   );
 }
 
-const TICK_HEIGHT = 16;
+/** From the top of a lane to its line, and to the first route below it. */
+const RAIL = 20;
+const ROUTES = 34;
 const BAR_HEIGHT = 44;
 
-/** All deliveries of one period, or only those that arrived at once. */
+/** All deliveries of one period. */
 function Bar({
   counts,
   max,
-  isTick,
   style,
 }: {
   counts: Counts;
   max: number;
-  isTick: boolean;
   style: CSSProperties;
 }) {
   const parts = PARTS.map(([key, , color, count]) => ({
     key,
     color,
     value: count(counts),
-  })).filter(({ key, value }) => value > 0 && (!isTick || key === 'onTime'));
-  const height = isTick ? TICK_HEIGHT : BAR_HEIGHT;
+  })).filter(({ value }) => value > 0);
   return (
     <span
       className="pointer-events-none absolute top-2.5 flex flex-col-reverse items-center gap-px"
-      style={{ ...style, height }}
+      style={{ ...style, height: BAR_HEIGHT }}
     >
       {parts.map(({ key, color, value }) => (
         <span
           key={key}
-          className={`shrink-0 rounded-mark ${isTick ? 'w-0.75' : 'w-3/5 max-w-6'} ${color}`}
+          className={`shrink-0 rounded-mark w-3/5 max-w-6 ${color}`}
           // A single failure among thousands must still be visible.
-          style={{ height: Math.max((value / max) * height, isTick ? 8 : 3) }}
+          style={{ height: Math.max((value / max) * BAR_HEIGHT, 3) }}
         />
       ))}
     </span>
   );
 }
 
+/** So many deliveries that arrived at once are one ring on the line. */
+const RING_BUCKETS = 3;
+const RING = 'size-3.25 rounded-full border-3 border-green bg-ground';
+
+/**
+ * An endpoint through the hour: a green line with a ring where webhooks
+ * arrived, and a red dashed one while it accepted nothing.
+ */
+function Rail({
+  analytics,
+  lane,
+}: {
+  analytics: Analytics;
+  lane: Analytics['endpoints'][number];
+}) {
+  const since = Date.parse(analytics.since);
+  const length = Date.parse(analytics.until) - since;
+  const percent = (time: number) =>
+    Math.min(Math.max(((time - since) / length) * 100, 0), 100);
+  const closures = closuresOf(lane, analytics).map(({ start, end }) => ({
+    start: percent(start),
+    end: end === null ? 100 : percent(end),
+  }));
+  // Nothing is known about an endpoint on which nothing arrived.
+  const open = lane.deliveries.succeeded > 0 ? 'bg-green' : 'bg-line';
+  const slots = new Set(
+    lane.buckets
+      .filter(({ succeeded, late }) => succeeded > late)
+      .map(({ index }) => Math.floor(index / RING_BUCKETS)),
+  );
+  return (
+    <div className="absolute inset-x-0 h-0" style={{ top: RAIL }}>
+      {[...closures, { start: 100, end: 100 }].map(({ start }, index) => {
+        const from = closures[index - 1]?.end ?? 0;
+        return (
+          <span
+            key={from}
+            className={`absolute h-1.5 -translate-y-1/2 ${open}`}
+            style={{ left: `${from}%`, width: `${start - from}%` }}
+          />
+        );
+      })}
+      {closures.map(({ start, end }) => (
+        <span
+          key={start}
+          className="absolute -translate-y-1/2 border-t-4 border-dashed border-red"
+          style={{ left: `${start}%`, width: `${end - start}%` }}
+        />
+      ))}
+      {[...slots].map((slot) => (
+        <span
+          key={slot}
+          className={`absolute -translate-1/2 ${RING}`}
+          style={{
+            left: `${(((slot + 0.5) * RING_BUCKETS) / analytics.buckets.length) * 100}%`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** A failed attempt. */
+const Cross = () => (
+  <svg
+    viewBox="0 0 10 10"
+    className="size-2.5 rounded-full bg-ground stroke-red"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+  >
+    <path d="m2 2 6 6m0-6-6 6" />
+  </svg>
+);
+
 function Routes({
   analytics,
+  lane,
   routes,
   lines,
   height,
   hrefOf,
 }: {
   analytics: Analytics;
+  lane: Analytics['endpoints'][number];
   routes: LateDelivery[];
   lines: number[];
   height: number;
@@ -372,19 +476,10 @@ function Routes({
   };
   return (
     <>
-      {outagesOf(routes).map(({ start, end }) => (
-        <span
-          key={start}
-          className="absolute inset-y-0 bg-red-tint"
-          style={{
-            left: `${percent(start - since)}%`,
-            width: `${percent(end - start)}%`,
-          }}
-        />
-      ))}
+      <Rail analytics={analytics} lane={lane} />
       <div
         className="relative"
-        style={{ height: TICK_HEIGHT + 24 + height * LINE_HEIGHT }}
+        style={{ height: ROUTES + 8 + height * LINE_HEIGHT }}
       >
         {routes.map((route, index) => {
           const { start, end } = spanOf(route);
@@ -407,24 +502,25 @@ function Routes({
                 // Wider than the line, so that a single mark is easy to hit.
                 left: `calc(${left}% - 0.5rem)`,
                 width: `calc(${width}% + 1rem)`,
-                top: TICK_HEIGHT + 16 + lines[index]! * LINE_HEIGHT,
+                top: ROUTES + lines[index]! * LINE_HEIGHT,
               }}
             >
               <span className="relative block h-full">
                 <span
                   className={`absolute inset-x-0 top-1.5 h-0.5 ${LINES[status]}`}
                 />
-                {attemptTimes.map((time, number) => (
-                  <span
-                    key={time}
-                    className={`absolute top-1.75 -translate-y-1/2 ${shiftOf(time)} ${
-                      number < last || !ENDS[status]
-                        ? 'size-1.75 rounded-full border-[1.5px] border-red bg-ground'
-                        : ENDS[status]
-                    }`}
-                    style={{ left: placeOf(time) }}
-                  />
-                ))}
+                {attemptTimes.map((time, number) => {
+                  const end = number === last && ENDS[status];
+                  return (
+                    <span
+                      key={time}
+                      className={`absolute top-1.75 -translate-y-1/2 ${shiftOf(time)} ${end || ''}`}
+                      style={{ left: placeOf(time) }}
+                    >
+                      {!end && <Cross />}
+                    </span>
+                  );
+                })}
                 {status === 'pending' && route.nextAttemptAt && (
                   <span
                     className={`absolute top-1.75 -translate-y-1/2 bg-ground ${shiftOf(route.nextAttemptAt)} ${NEXT_ATTEMPT}`}
@@ -440,17 +536,16 @@ function Routes({
   );
 }
 
-const NEXT_ATTEMPT =
-  'size-2.25 rounded-full border-[1.5px] border-dashed border-amber';
+const NEXT_ATTEMPT = 'size-3 rounded-full border-3 border-dotted border-amber';
 const LINES = {
-  succeeded: 'bg-blue',
+  succeeded: 'bg-green',
   dead: 'bg-red',
   pending: 'bg-amber',
   processing: 'bg-amber',
-  canceled: 'bg-control',
+  canceled: 'bg-soft',
 };
 const ENDS: Partial<Record<LateDelivery['status'], string>> = {
-  succeeded: 'size-2.75 rounded-full bg-blue',
+  succeeded: 'size-2.75 rounded-full bg-green',
   dead: 'size-2.5 bg-red',
 };
 
@@ -458,33 +553,40 @@ const ENDS: Partial<Record<LateDelivery['status'], string>> = {
 function Key({
   analytics,
   drawsRoutes,
+  hasLate,
   drawsTotals,
 }: {
   analytics: Analytics;
   drawsRoutes: boolean;
+  hasLate: boolean;
   drawsTotals: boolean;
 }) {
   const totals = drawsTotals
     ? PARTS.filter(([, , , count]) => count(analytics.deliveries) > 0).map(
         ([, name, color]) => [name, `size-2.5 rounded-mark ${color}`],
       )
-    : [['Delivered at once', 'h-4 w-0.75 rounded-mark bg-blue']];
-  const routes = [
-    ['Attempt failed', 'size-1.75 rounded-full border-[1.5px] border-red'],
-    ['Delivered late', ENDS.succeeded!],
-    ['Gave up', ENDS.dead!],
+    : [];
+  const routes: [string, string | null][] = [
+    ['Delivered', RING],
+    ...(analytics.deliveries.late > 0
+      ? [['Delivered late', ENDS.succeeded!] as [string, string]]
+      : []),
+    ...(hasLate ? [['Attempt failed', null] as [string, null]] : []),
+    ...(analytics.deliveries.dead > 0
+      ? [['Gave up', ENDS.dead!] as [string, string]]
+      : []),
     ...(analytics.deliveries.unfinished > 0
-      ? [['Next attempt', NEXT_ATTEMPT]]
+      ? [['Next attempt', NEXT_ATTEMPT] as [string, string]]
       : []),
   ];
   return (
     <ul
       data-marks
-      className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-small text-soft @min-[40rem]:ml-48"
+      className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-small text-soft @min-[40rem]:ml-60"
     >
       {[...totals, ...(drawsRoutes ? routes : [])].map(([name, mark]) => (
-        <li key={mark} className="flex items-center gap-2">
-          <span className={mark} />
+        <li key={name} className="flex items-center gap-2">
+          {mark === null ? <Cross /> : <span className={mark} />}
           {name}
         </li>
       ))}

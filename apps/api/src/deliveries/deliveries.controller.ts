@@ -1,6 +1,14 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  UseInterceptors,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { RequireRole } from '../auth/request-context.js';
+import { Compress } from '../common/compress.js';
 import {
   type ListDeliveriesInput,
   listDeliveriesSchema,
@@ -15,6 +23,7 @@ export class DeliveriesController {
 
   /** Newest first. The dead letters are status=dead&latest=true. */
   @RequireRole('viewer')
+  @UseInterceptors(Compress)
   @Get()
   list(
     @Param('projectId') projectId: string,

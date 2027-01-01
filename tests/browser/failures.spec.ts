@@ -25,6 +25,7 @@ test('a failed delivery is found, fixed and replayed', async ({
   const { projectId, user, hookflow } = await setUp(receiver.url);
   await hookflow.sendEvent({ eventType: 'order.created', data: { id: 1 } });
 
+  const take = await watchMotion(page);
   await page.goto(`/projects/${projectId}`);
   await signIn(page, user);
   await page.getByRole('link', { name: 'See the failures' }).click();
@@ -32,9 +33,17 @@ test('a failed delivery is found, fixed and replayed', async ({
     .getByRole('group', { name: 'Deliveries', exact: true })
     .getByRole('link');
   await rows.click();
-  const title = page.getByRole('heading', { level: 2, name: /^order.created/ });
-  await expect(title).toContainText('did not reach 127.0.0.1');
-  await expect(page.getByText('Refused with 404')).toBeVisible();
+  const details = page.getByRole('region', { name: 'Details' });
+  const title = details.getByRole('heading', { level: 2 });
+  await expect(title).toHaveText(/^Port \d+ did not take it$/);
+  await expect(details.getByRole('status').first()).toContainText(
+    'order.created did not reach 127.0.0.1',
+  );
+  await expect(details.getByText('Refused with 404').first()).toBeVisible();
+  const shutter = details.locator('.shutter');
+  await expect(shutter).not.toHaveAttribute('data-up');
+  await page.waitForTimeout(300);
+  await take();
   await expect(page.getByText('Check the URL of the endpoint')).toBeVisible();
   await expect(page.getByText('wrong path')).toBeVisible();
   const failure = page.url();
@@ -42,7 +51,16 @@ test('a failed delivery is found, fixed and replayed', async ({
   // Sent again and watched beside the list, without another page.
   receiver.answer = (response) => response.end('fine now');
   await page.getByRole('button', { name: 'Send again', exact: true }).click();
-  await expect(title).toContainText('order.created reached');
+  await expect(title).toHaveText(/^Port \d+ opened the door$/);
+  await expect(shutter).toHaveAttribute('data-up');
+  await page.waitForTimeout(300);
+  const opened = await take();
+  expectCheap(opened, 'the shop opens');
+  expect(opened).toContainEqual({
+    tag: 'g',
+    properties: ['scale', 'scale'],
+    ms: 300,
+  });
   await expect(page.getByText('Accepted with 200')).toBeVisible();
   await expect(page.getByText('fine now')).toBeVisible();
   await expect(page).toHaveURL(/status=dead&latest=true&endpointId=/);
@@ -61,7 +79,14 @@ test('a failed delivery is found, fixed and replayed', async ({
   await page.goto(failure);
   await expect(page.getByText('It was sent again')).toContainText('delivered');
   await page.getByRole('link', { name: 'See the newest delivery' }).click();
-  await expect(title).toContainText('order.created reached');
+  await expect(title).toHaveText(/^Port \d+ opened the door$/);
+
+  // The event shows the same shop, and leads back to the delivery.
+  await page.getByRole('link', { name: 'See the event' }).click();
+  const doors = page.getByRole('link', { name: /^127.0.0.1.*Delivered/ });
+  await expect(doors).toHaveCount(1);
+  await doors.click();
+  await expect(title).toHaveText(/^Port \d+ opened the door$/);
 });
 
 test('from a failure to sent again with the keyboard alone', async ({
@@ -76,7 +101,7 @@ test('from a failure to sent again with the keyboard alone', async ({
   await page.goto(`/projects/${projectId}/deliveries?status=dead&latest=true`);
   await signIn(page, user);
   const title = (type: string) =>
-    page.getByRole('heading', { level: 2, name: `${type} did not reach` });
+    page.getByRole('status').filter({ hasText: `${type} did not reach` });
   const newest = page.getByRole('link', { name: /^order.shipped/ });
   await newest.focus();
   await page.keyboard.press('ArrowDown');
@@ -91,7 +116,7 @@ test('from a failure to sent again with the keyboard alone', async ({
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(
-    page.getByRole('heading', { name: 'order.shipped reached' }),
+    page.getByRole('status').filter({ hasText: 'order.shipped reached' }),
   ).toBeVisible();
   await expect(page.getByRole('region', { name: 'Details' })).toBeFocused();
 });
@@ -113,7 +138,7 @@ test('on a phone, details have a way back to the same row', async ({
   await row.click();
   const title = page.getByRole('heading', {
     level: 2,
-    name: /^order.number1 /,
+    name: /did not take it$/,
   });
   await expect(title).toBeInViewport();
   await expect(row).toBeHidden();
@@ -156,7 +181,8 @@ test('a temporary failure is retried while the page is open', async ({
   await page.goto(`/projects/${projectId}/deliveries`);
   await signIn(page, user);
   await page.getByRole('link', { name: /order.paid/ }).click();
-  await expect(page.getByText('Refused with 503')).toBeVisible();
+  await expect(page.getByText('Nobody answered yet')).toBeVisible();
+  await expect(page.getByText('Refused with 503').first()).toBeVisible();
   await expect(page.getByText(/^Attempt 2 is due/)).toBeVisible();
   await page.waitForTimeout(300);
   await take();

@@ -28,9 +28,9 @@ The load test compares three numbers: the events that the API accepted, those in
 
 ## The demo recording
 
-`pnpm demo:record` creates `docs/media` again. It drives the same real processes, really kills the worker, and stops with an error if the story does not come true. Only the first day of history is invented. It needs `ffmpeg`.
+`pnpm demo:record` creates `docs/media` again. It drives the same real processes, really kills the worker, and stops with an error if the story does not come true. Only the day of history is invented, and the street at the start is the sample of the first page. It needs `ffmpeg`.
 
-A new recording has no voice, but prints when each caption appears. `pnpm demo:voice` adds a computer voice, [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), which reads the lines in `tests/demo/voice.ts`. The times in that file belong to one recording, so put in the printed ones after a new one. It stops if a line is too long for its caption.
+A new recording has no voice, but prints when each caption appears. `pnpm demo:voice` adds a computer voice, [Chatterbox](https://github.com/resemble-ai/chatterbox) (MIT), which reads the lines in `tests/demo/voice.ts`. It needs a Python with the package `chatterbox-tts`, given as `PYTHON`. The model adds a mark to the sound, which nobody hears, that says it was made by a computer. The times in that file belong to one recording, so put in the printed ones after a new one. It stops if a line is too long for its caption.
 
 ## Results under load
 

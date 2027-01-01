@@ -30,8 +30,8 @@ test('nothing on the page needs the API or an account', async ({
       /^(\/|#demo|https:\/\/github\.com\/HeinLattAung\/hookflow.*)$/,
     );
   }
-  await page.getByRole('button', { name: 'Break the receiver' }).click();
-  await expect(page.getByText('HookFlow keeps trying')).toBeVisible();
+  await page.getByRole('button', { name: 'Close Night Shop' }).click();
+  await expect(page.getByText('Nobody answered. The next')).toBeVisible();
   expect(foreign).toEqual([]);
   expect(failed).toEqual([]);
   expect(refused).toEqual([]);
@@ -48,8 +48,8 @@ test('injected scripts do not run', async ({ page, request }) => {
     /script-src[^;]*unsafe/,
   );
   await attack(page, '/', async () => {
-    await page.getByRole('button', { name: 'Break the receiver' }).click();
-    await expect(page.getByText('HookFlow keeps trying')).toBeVisible();
+    await page.getByRole('button', { name: 'Close Night Shop' }).click();
+    await expect(page.getByText('Nobody answered. The next')).toBeVisible();
   });
 });
 

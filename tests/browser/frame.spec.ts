@@ -48,11 +48,8 @@ test('the command menu opens pages, forms and events', async ({ page }) => {
   await expect(page.getByText('Nothing matches')).toBeVisible();
   await input.fill('add end');
   await page.keyboard.press('Enter');
-  const form = page.getByRole('dialog', { name: 'Add endpoint' });
+  const form = page.getByRole('region', { name: 'Add endpoint' });
   await expect(form.getByLabel('URL')).toBeFocused();
-  // It must not cover a form that is being filled in.
-  await page.keyboard.press('ControlOrMeta+k');
-  await expect(input).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(form).toBeHidden();
   await expect(page).toHaveURL(`/projects/${projectId}/endpoints`);
@@ -69,26 +66,35 @@ test('the switcher leads to another project', async ({ page }) => {
   await expect(page).toHaveURL(`/projects/${other.projectId}`);
 });
 
-test('on a phone, the menu reaches every page', async ({ page }) => {
+test('on a phone, the tabs and the menu reach every page', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page);
-  const menu = page.getByRole('dialog', { name: 'Menu' });
+  const tabs = page.getByRole('navigation', { name: 'Project' });
+  for (const [link, name] of [
+    ['Deliveries', 'Deliveries'],
+    ['Endpoints', 'Your street'],
+  ]) {
+    const tab = tabs.getByRole('link', { name: link });
+    await tab.click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+  }
+  const more = page.getByRole('button', { name: 'More pages' });
+  const menu = page.getByRole('dialog', { name: 'More pages' });
   for (const name of [
     'Events',
-    'Deliveries',
     'Replays',
-    'Endpoints',
     'API keys',
     'Settings',
     'Members',
     'Audit log',
   ]) {
-    await page.getByRole('button', { name: 'Menu' }).click();
+    await more.click();
     await menu.getByRole('link', { name }).click();
     await expect(menu).toBeHidden();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Menu' }).click();
+  await more.click();
   await menu.getByRole('button', { name: 'Account: Aye Aye' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
@@ -145,21 +151,29 @@ test('a page that crashes keeps the navigation', async ({ page }) => {
 
 test('the old page stays until the next one is ready', async ({ page }) => {
   await open(page);
-  for (const name of ['Events', 'Deliveries', 'Endpoints', 'Events']) {
+  for (const [link, name] of [
+    ['Events', 'Events'],
+    ['Deliveries', 'Deliveries'],
+    ['Endpoints', 'Your street'],
+    ['Events', 'Events'],
+  ] as const) {
     // Watches from inside the page: a short gap is easy to miss from outside.
-    const headings = await page.evaluate(async (name) => {
-      const heading = () => document.querySelector('h1')?.textContent ?? null;
-      const seen = [heading()];
-      const link = [...document.querySelectorAll('nav a')].find(
-        (item) => item.textContent === name,
-      );
-      (link as HTMLElement).click();
-      while (seen.at(-1) !== name) {
-        await new Promise(requestAnimationFrame);
-        if (heading() !== seen.at(-1)) seen.push(heading());
-      }
-      return seen;
-    }, name);
+    const headings = await page.evaluate(
+      async ([text, name]) => {
+        const heading = () => document.querySelector('h1')?.textContent ?? null;
+        const seen = [heading()];
+        const link = [...document.querySelectorAll('nav a')].find(
+          (item) => item.textContent === text,
+        );
+        (link as HTMLElement).click();
+        while (seen.at(-1) !== name) {
+          await new Promise(requestAnimationFrame);
+          if (heading() !== seen.at(-1)) seen.push(heading());
+        }
+        return seen;
+      },
+      [link, name] as const,
+    );
     expect(headings).toHaveLength(2);
   }
 });

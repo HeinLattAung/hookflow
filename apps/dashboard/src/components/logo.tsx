@@ -1,9 +1,9 @@
 /** A hook that ends in an arrow: something caught and passed on. */
 export const Logo = ({ small = false }: { small?: boolean }) => (
-  <span className="flex items-center gap-2 text-section font-semibold">
+  <span className="flex items-center gap-2 headline text-[1.3125rem] leading-none">
     <svg
-      width="24"
-      height="24"
+      width="28"
+      height="28"
       viewBox="0 0 24 24"
       fill="none"
       strokeWidth="3"

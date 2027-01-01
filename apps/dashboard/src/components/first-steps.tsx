@@ -8,7 +8,9 @@ import type { EventSummary } from '@/lib/types';
 import { useApiKeys, useEndpoints, useProject } from '@/lib/use-project';
 import { ApiKeyForm } from './api-key-form';
 import { statusText } from './delivery-status';
+import { Pigeon, PostOffice } from './drawings';
 import { EndpointForm } from './endpoint-form';
+import { PageTop } from './page-top';
 import { Button, Code, CopyButton } from './ui';
 
 const REQUEST = `curl ${API_URL}/v1/events \\
@@ -51,16 +53,26 @@ export function FirstSteps({
   });
   if (!endpoints.data || !role || keys.isLoading) return null;
   return (
-    <div className="max-w-2xl">
-      <h1 className="text-title-phone font-semibold sm:text-title">
-        {arrived ? 'Your first webhook arrived' : 'Send your first webhook'}
-      </h1>
-      <p role="status" className="mt-2 text-soft">
-        {arrived
-          ? 'The overview shows from now on whether everything is fine.'
-          : `${done.filter(Boolean).length} of ${done.length} steps done`}
-      </p>
-      <ol className="mt-8">
+    <>
+      <PageTop
+        isLive
+        title={
+          arrived ? 'Your first webhook arrived' : 'Send your first webhook'
+        }
+        drawing={
+          <div className="flex items-end gap-4 max-sm:hidden">
+            <Pigeon className="h-16" />
+            <PostOffice className="h-44" />
+          </div>
+        }
+      >
+        <p role="status" className="mt-3 text-lead text-soft">
+          {arrived
+            ? 'The overview shows from now on whether everything is fine.'
+            : `${done.filter(Boolean).length} of ${done.length} steps done`}
+        </p>
+      </PageTop>
+      <ol className="max-w-2xl">
         <Step
           {...step(0)}
           title="Add an endpoint"
@@ -104,7 +116,7 @@ export function FirstSteps({
           {event && (
             <Link
               href={`/projects/${projectId}/events/${event.id}`}
-              className="tap font-medium underline"
+              className="tap font-semibold underline"
             >
               See the event
             </Link>
@@ -124,7 +136,7 @@ export function FirstSteps({
       )}
       {open === 'endpoint' && <EndpointForm onClose={close} />}
       {open === 'key' && <ApiKeyForm onClose={close} />}
-    </div>
+    </>
   );
 }
 
@@ -168,14 +180,14 @@ function Step({
   children: ReactNode;
 }) {
   const [wasDone] = useState(isDone);
-  // Only the last stop is a real delivery, and blue means delivered.
+  // Only the last stop is a real delivery, and green means delivered.
   const mark = isDone
     ? isLast
-      ? 'bg-blue text-on-action'
+      ? 'bg-green text-on-mark'
       : 'bg-action text-on-action'
     : isCurrent
       ? 'border-2 border-action'
-      : 'border-2 border-dashed border-control';
+      : 'border-2 border-dashed border-edge';
   return (
     <li
       aria-current={isCurrent ? 'step' : undefined}

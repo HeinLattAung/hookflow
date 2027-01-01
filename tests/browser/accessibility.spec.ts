@@ -96,11 +96,13 @@ test('every page is accessible and fits on a phone', async ({ page }) => {
     [`/deliveries/${deliveries[0]!.id}`, 'What HookFlow sends'],
     [`/deliveries/${eventId}`, 'This delivery does not exist'],
     ['/replays', 'Replays'],
-    ['/endpoints', 'Endpoints'],
+    ['/endpoints', 'Your street'],
+    ['/endpoints?new=true', 'Add endpoint'],
     [`/endpoints/${deliveries[0]!.endpointId}`, 'Signing secret'],
     ['/api-keys', 'API keys'],
     ['/settings', 'Settings'],
     ['/members', 'What each role can do'],
+    ['/members?new=true', 'Add member'],
     ['/audit-log', 'Audit log'],
   ] as const) {
     await page.goto(`/projects/${projectId}${path}`);

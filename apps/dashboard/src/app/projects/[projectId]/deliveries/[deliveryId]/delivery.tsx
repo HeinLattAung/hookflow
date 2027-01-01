@@ -3,9 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DeliveryRoute } from '@/components/delivery-route';
 import { Status, statusText } from '@/components/delivery-status';
+import { Shop } from '@/components/drawings';
+import { DetailsTop } from '@/components/split';
 import { Fetching, isMissing, Missing } from '@/components/states';
 import {
   Button,
@@ -17,7 +19,13 @@ import {
   Time,
 } from '@/components/ui';
 import { api } from '@/lib/api';
-import { advice, isAccepted, longResult } from '@/lib/attempts';
+import {
+  advice,
+  headlineOf,
+  isAccepted,
+  longResult,
+  tookIt,
+} from '@/lib/attempts';
 import { EventTypes, UrlInTitle } from '@/components/url';
 import { duration, fullTime, shortUrl } from '@/lib/format';
 import { formatJson } from '@/lib/json';
@@ -42,6 +50,9 @@ const VERBS: Record<DeliveryStatus, string> = {
   processing: 'is on its way to',
   canceled: 'was not sent to',
 };
+
+/** Sent again from this page, so its shop is still closed when it opens. */
+let sentAgain: string | undefined;
 
 export function Delivery() {
   const { deliveryId } = useParams<{ deliveryId: string }>();
@@ -92,6 +103,10 @@ function Details({ delivery }: { delivery: DeliveryDetail }) {
       state.data?.data.some((send) => !send.finishedAt) ? 2000 : false,
   });
   const newest = sends.data?.data[0];
+  const before = sends.data?.data.find(
+    (send) => send.id !== id && send.createdAt < delivery.createdAt,
+  );
+  const wasShut = before?.status === 'dead' || sentAgain === id;
   const newer = newest && newest.id !== id ? newest : undefined;
 
   const replay = useMutation({
@@ -100,7 +115,9 @@ function Details({ delivery }: { delivery: DeliveryDetail }) {
         method: 'POST',
       }),
     onSuccess: (created) => {
+      sentAgain = needsHelp ? created.deliveryId : undefined;
       void queries.invalidateQueries({ queryKey: [projectId, 'deliveries'] });
+      void queries.invalidateQueries({ queryKey: [projectId, 'analytics'] });
       router.push(`${base}/deliveries/${created.deliveryId}${filters}`);
     },
   });
@@ -109,55 +126,78 @@ function Details({ delivery }: { delivery: DeliveryDetail }) {
     attempts.find(({ attemptNumber }) => attemptNumber === pickedNumber) ??
     attempts.at(-1);
   const needsHelp = status === 'dead' && !newer;
-  const title = `${delivery.eventType} ${VERBS[status]}`;
+  const shop = endpoints.shopOf(endpointId);
+  const last = attempts.at(-1);
+  const isFailing = status !== 'succeeded' && last && !isAccepted(last);
   return (
     <div className="appears">
       {/* Reads out what changes while the page is open, without the clock. */}
       <p role="status" className="sr-only">
-        {title} {shortUrl(url)}
+        {delivery.eventType} {VERBS[status]} {shortUrl(url)}
       </p>
-      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0 flex-[1_1_18rem]">
-          <h2 className="line-clamp-3 text-title-phone font-semibold [overflow-wrap:anywhere] @min-[35rem]:text-title">
-            <EventTypes text={delivery.eventType} /> {VERBS[status]}{' '}
-            <UrlInTitle url={url} />
-          </h2>
-          <p className="mt-3 flex flex-wrap gap-x-3">
+      <DetailsTop
+        drawing={
+          shop ? (
+            <Door
+              {...shop}
+              isOpen={tookIt(status, attempts.length, wasShut)}
+              startsShut={sentAgain === id}
+            />
+          ) : (
+            endpoints.isPending && <div className="size-44" />
+          )
+        }
+      >
+        <h2 className="headline text-detail [overflow-wrap:anywhere]">
+          {headlineOf(delivery, shop?.sign ?? 'The endpoint', wasShut)}
+        </h2>
+        <p className="mt-3 line-clamp-4 text-lead [overflow-wrap:anywhere]">
+          <span className="font-semibold">
+            <EventTypes text={delivery.eventType} />
+          </span>{' '}
+          to <UrlInTitle url={url} />
+        </p>
+        <p className="mt-3 flex flex-wrap gap-x-3">
+          <span className="font-semibold">
             <Status status={status} />
+          </span>
+          <span>
+            {isFailing && `${longResult(last)}. `}
             <span className="text-soft">
               <Explanation delivery={delivery} />
             </span>
+          </span>
+        </p>
+        {isFailing && <p className="mt-1 max-w-prose">{advice(last)}</p>}
+        {newer && (
+          <p className="mt-3">
+            It was sent again <Time value={newer.createdAt} />:{' '}
+            {statusText(newer.status).toLowerCase()}.{' '}
+            <Link
+              href={`${base}/deliveries/${newer.id}${filters}`}
+              className="tap font-semibold underline"
+            >
+              See the newest delivery
+            </Link>
           </p>
-        </div>
+        )}
         {finishedAt && can('developer') && (
           <Button
             kind={needsHelp ? 'primary' : 'secondary'}
             busy={replay.isPending}
             onClick={() => replay.mutate()}
-            className="@max-[35rem]:w-full"
+            className="mt-5 @max-[30rem]:w-full"
           >
             Send again
           </Button>
         )}
-      </div>
-      {replay.error && (
-        <div className="mt-4">
-          <Notice error={replay.error} />
-        </div>
-      )}
-      {newer && (
-        <p className="mt-4">
-          It was sent again <Time value={newer.createdAt} />:{' '}
-          {statusText(newer.status).toLowerCase()}.{' '}
-          <Link
-            href={`${base}/deliveries/${newer.id}${filters}`}
-            className="tap font-medium underline"
-          >
-            See the newest delivery
-          </Link>
-        </p>
-      )}
-      <div className="mt-8 mb-8">
+        {replay.error && (
+          <div className="mt-4">
+            <Notice error={replay.error} />
+          </div>
+        )}
+      </DetailsTop>
+      <div className="mb-8">
         <DeliveryRoute
           delivery={delivery}
           picked={picked?.attemptNumber}
@@ -165,9 +205,7 @@ function Details({ delivery }: { delivery: DeliveryDetail }) {
         />
       </div>
       <div className="grid gap-x-9 gap-y-8 border-t border-line pt-6 @min-[42rem]:grid-cols-2">
-        {picked && (
-          <Answer attempt={picked} showAdvice={status !== 'succeeded'} />
-        )}
+        {picked && <Answer attempt={picked} />}
         <Request eventId={eventId} url={url} />
       </div>
       <div className="mt-10 border-t border-line pt-6">
@@ -202,13 +240,33 @@ function Details({ delivery }: { delivery: DeliveryDetail }) {
   );
 }
 
+/** The shop, whose shutter goes up when sending again has worked. */
+function Door({
+  isOpen,
+  startsShut,
+  ...shop
+}: {
+  sign: string;
+  number: number;
+  isOpen: boolean;
+  startsShut: boolean;
+}) {
+  const [isUp, setIsUp] = useState(isOpen && !startsShut);
+  useEffect(() => {
+    // Once the page is there, or nobody would see it move.
+    const timer = setTimeout(() => setIsUp(isOpen), 200);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
+  return <Shop {...shop} isOpen={isUp} className="h-44" />;
+}
+
 function Explanation({ delivery }: { delivery: DeliveryDetail }) {
   const { status, attempts, nextAttemptAt } = delivery;
   const count = attempts.length;
   const took = duration(
     Date.parse(attempts.at(-1)?.startedAt ?? '') -
       Date.parse(attempts[0]?.startedAt ?? ''),
-  );
+  ).replaceAll(' ', '\u00a0');
   switch (status) {
     case 'succeeded':
       return count === 1
@@ -232,25 +290,20 @@ function Explanation({ delivery }: { delivery: DeliveryDetail }) {
   }
 }
 
-function Answer({
-  attempt,
-  showAdvice,
-}: {
-  attempt: Attempt;
-  showAdvice: boolean;
-}) {
+function Answer({ attempt }: { attempt: Attempt }) {
   const { attemptNumber, durationMs, responseStatus, responseBody } = attempt;
   const isFailure = !isAccepted(attempt);
   return (
     <section className="min-w-0">
-      <h3 className="text-section font-semibold">
+      <h3 className="headline text-section">
         Answer to attempt {attemptNumber}
       </h3>
-      <p className={`mt-1 ${isFailure ? 'font-medium text-red' : 'text-soft'}`}>
+      <p
+        className={`mt-1 ${isFailure ? 'font-semibold text-bad' : 'text-soft'}`}
+      >
         {longResult(attempt)}
         {durationMs !== null && `, after ${duration(durationMs)}`}
       </p>
-      {isFailure && showAdvice && <p className="mt-1">{advice(attempt)}</p>}
       {responseStatus !== null && (
         <div className="mt-3">
           {responseBody ? (
@@ -276,7 +329,7 @@ function Request({ eventId, url }: { eventId: string; url: string }) {
     <section className="min-w-0">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h3 className="text-section font-semibold">What HookFlow sends</h3>
+          <h3 className="headline text-section">What HookFlow sends</h3>
           <p className="mt-1 truncate text-soft" title={url}>
             POST {shortUrl(url)}
           </p>

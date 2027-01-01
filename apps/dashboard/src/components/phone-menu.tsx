@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 import { BACKDROP } from './overlays';
 
-/** The navigation where the window is too narrow to always show it. */
+/** The pages that have no tab, where the window is too narrow for all. */
 export function PhoneMenu({
   open,
   setOpen,
@@ -33,7 +33,9 @@ export function PhoneMenu({
           className="framed fixed inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto overscroll-contain px-3 py-2 transition-[translate] duration-300 ease-out outline-none starting:translate-x-full data-ending-style:translate-x-full data-ending-style:duration-[120ms] data-starting-style:translate-x-full"
         >
           <div className="flex min-h-10 items-center justify-between pl-2.5">
-            <Dialog.Title className="font-semibold">Menu</Dialog.Title>
+            <Dialog.Title className="headline text-section">
+              More pages
+            </Dialog.Title>
             <Dialog.Close aria-label="Close" className={closeClass}>
               <X aria-hidden />
             </Dialog.Close>

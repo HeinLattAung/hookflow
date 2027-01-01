@@ -63,7 +63,7 @@ test('pages are light and load fast on a slow connection', async ({ page }) => {
     repeat(3, middle, () => browser.load(path, () => ready.waitFor()));
 
   check('first page', await load('/'), {
-    'all KB': 285,
+    'all KB': 272,
     'script KB': 195,
     'largest ms': 1000,
     shift: 0.02,
@@ -107,17 +107,17 @@ test('nothing stutters on a computer four times slower', async ({ page }) => {
   const opening = async () => {
     await page.goto('about:blank');
     await page.goto('/', { waitUntil: 'commit' });
-    await page.getByRole('button', { name: 'Break the receiver' }).waitFor();
+    await page.getByRole('button', { name: 'Close Night Shop' }).waitFor();
     return frames(page, () => page.waitForTimeout(1200));
   };
   check('first page draws its route', await repeat(3, worst, opening), smooth);
 
   const breaking = () =>
     frames(page, async () => {
-      await page.getByRole('button', { name: 'Break the receiver' }).click();
+      await page.getByRole('button', { name: 'Close Night Shop' }).click();
       await page.waitForTimeout(2000);
     });
-  check('breaking the receiver', await breaking(), smooth);
+  check('the courier flies', await breaking(), smooth);
 
   await page.goto(`${project}/deliveries`);
   await signIn(page, user);
@@ -176,7 +176,7 @@ test('nothing stutters on a computer four times slower', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const phoneMenu = () =>
     frames(page, async () => {
-      await page.getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('button', { name: 'More pages' }).click();
       await page.waitForTimeout(300);
       await page.getByRole('button', { name: 'Close' }).click();
     });
@@ -206,6 +206,7 @@ test('the API answers the dashboard quickly', async () => {
   const limits: Record<string, number> = {
     'analytics?range=24h': 30,
     'analytics?range=30d': 30,
+    'analytics/open-failures': 20,
     deliveries: 20,
     events: 20,
     endpoints: 20,

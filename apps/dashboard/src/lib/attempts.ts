@@ -1,4 +1,4 @@
-import type { Attempt } from './types';
+import type { Attempt, DeliveryStatus } from './types';
 
 type Result = Pick<Attempt, 'responseStatus' | 'errorCode'>;
 
@@ -62,3 +62,49 @@ export function advice({ responseStatus: status, errorCode }: Result): string {
   }
   return 'The receiver does not accept this request. Its answer may say why.';
 }
+
+const COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+
+/**
+ * The result of a delivery in the words of the post office. The exact reason
+ * stands below it, from `longResult`.
+ */
+export function headlineOf(
+  { status, attempts }: { status: DeliveryStatus; attempts: Result[] },
+  /** The sign of the shop. */
+  name: string,
+  /** An earlier delivery of the same event had failed there. */
+  wasShut: boolean,
+): string {
+  const count = attempts.length;
+  const last = attempts.at(-1);
+  // It did answer, and said no. A problem of the server is a closed door.
+  const isRefused = !!last?.responseStatus && last.responseStatus < 500;
+  switch (status) {
+    case 'succeeded':
+      if (wasShut) return `${name} opened the door`;
+      return count === 1
+        ? 'Delivered at the first knock'
+        : `Delivered at knock ${count}`;
+    case 'dead':
+      return isRefused || count < 2
+        ? `${name} did not take it`
+        : `${COUNTS[count] ?? count} knocks, and nobody answered`;
+    case 'pending':
+      if (count === 0) return `On its way to ${name}`;
+      return isRefused ? `${name} did not take it yet` : 'Nobody answered yet';
+    case 'processing':
+      return count === 0 ? `On its way to ${name}` : 'Knocking again…';
+    case 'canceled':
+      return `Not sent to ${name}`;
+  }
+}
+
+/** Whether the shop is open, as far as this delivery knows. */
+export const tookIt = (
+  status: DeliveryStatus,
+  attemptCount: number,
+  wasShut = false,
+): boolean =>
+  status === 'succeeded' ||
+  (status !== 'canceled' && attemptCount === 0 && !wasShut);

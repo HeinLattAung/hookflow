@@ -131,7 +131,7 @@ export interface Replay {
   };
   status: 'pending' | 'running' | 'completed' | 'failed';
   createdAt: string;
-  deliveries?: Partial<Record<DeliveryStatus, number>>;
+  deliveries: Partial<Record<DeliveryStatus, number>>;
 }
 
 export interface Counts {

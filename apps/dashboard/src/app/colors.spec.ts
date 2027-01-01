@@ -21,17 +21,19 @@ function contrast(a: string, b: string): number {
   return (light! + 0.05) / (dark! + 0.05);
 }
 
-const SURFACES = ['ground', 'tint', 'picked'];
-const TEXT = ['ink', 'soft', 'blue', 'red', 'amber'];
+const SURFACES = ['ground', 'stage', 'tint', 'picked'];
+const TEXT = ['ink', 'soft', 'good', 'bad', 'wait'];
+const MARKS = ['green', 'red', 'amber', 'edge', 'focus'];
 const PAIRS: [front: string, back: string, least: number][] = [
   ...TEXT.flatMap((text) =>
     SURFACES.map((back): [string, string, number] => [text, back, 4.5]),
   ),
-  ['red', 'red-tint', 4.5],
+  ...MARKS.flatMap((mark) =>
+    SURFACES.map((back): [string, string, number] => [mark, back, 3]),
+  ),
   ['on-action', 'action', 4.5],
-  ['on-action', 'red', 4.5],
-  ['frame-soft', 'frame', 4.5],
-  ['control', 'ground', 3],
+  ['on-mark', 'red', 4.5],
+  ['on-mark', 'green', 4.5],
 ];
 
 it.each(PAIRS)('%s on %s has a contrast of %d', (front, back, least) => {
@@ -41,24 +43,39 @@ it.each(PAIRS)('%s on %s has a contrast of %d', (front, back, least) => {
   }
 });
 
-it('keeps the contrast on the band of the public pages', () => {
-  const band = Object.fromEntries(
+/** The colours that a part of the page sets for itself. */
+const valuesIn = (utility: string) =>
+  Object.fromEntries(
     [
       ...css
-        .slice(css.indexOf('@utility night'))
+        .slice(css.indexOf(`@utility ${utility}`))
         .split('}')[0]!
         .matchAll(/--([\w-]+): (#\w{6})/g),
     ].map(([, name, value]) => [name, value]),
   ) as Record<string, string>;
+
+it('keeps the contrast on the band of the public pages', () => {
+  const band = valuesIn('night');
   for (const [front, back, least] of [
     ...TEXT.flatMap((text) =>
       ['ground', 'tint'].map((back) => [text, back, 4.5] as const),
     ),
     ['on-action', 'action', 4.5],
-    ['on-action', 'blue', 4.5],
-    ['control', 'ground', 3],
+    ['on-mark', 'green', 4.5],
+    ['edge', 'ground', 3],
   ] as const) {
     const ratio = contrast(band[front]!, band[back]!);
     expect(ratio, `${front} on ${back}`).toBeGreaterThanOrEqual(least);
+  }
+});
+
+it('keeps the contrast on the navigation and on blue forms', () => {
+  const band = { ...valuesIn('framed'), white: '#ffffff' };
+  for (const frame of Object.values(tokens.frame!)) {
+    for (const front of ['white', 'soft', 'bad', 'action', 'focus', 'red']) {
+      const ratio = contrast(band[front as keyof typeof band], frame);
+      const least = front === 'red' ? 3 : 4.5;
+      expect(ratio, `${front} on ${frame}`).toBeGreaterThanOrEqual(least);
+    }
   }
 });

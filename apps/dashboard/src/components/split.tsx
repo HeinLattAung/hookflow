@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { clockTime, dayName, fullTime } from '@/lib/format';
 import { moveFrom } from '@/lib/motion';
+import { Pigeon } from './drawings';
 
 const rowId = (id: string) => `row-${id}`;
 
@@ -44,7 +45,9 @@ export function Split({
     const previous = lastId.current;
     if (previous === openId) return;
     lastId.current = openId;
+    // Where they stand beside each other, each has its own scroll bar.
     if (openId) window.scrollTo(0, 0);
+    detailRef.current?.scrollTo(0, 0);
     // The focused element may be gone, and the keyboard would start at the top.
     const active = document.activeElement;
     const isLost =
@@ -56,10 +59,15 @@ export function Split({
     else if (previous) document.getElementById(rowId(previous))?.focus();
   }, [openId]);
   return (
-    <div className="sm:-my-6 sm:-ml-6 sm:grid sm:grid-cols-[20rem_minmax(0,1fr)] md:grid-cols-[22rem_minmax(0,1fr)] lg:-ml-9 lg:grid-cols-[25rem_minmax(0,1fr)]">
+    <div
+      data-split
+      className="sm:-mx-6 sm:-my-6 sm:grid sm:grid-cols-[20rem_minmax(0,1fr)] md:grid-cols-[22rem_minmax(0,1fr)] lg:-mx-9 lg:grid-cols-[clamp(23rem,30vw,26.875rem)_minmax(0,1fr)] tall:h-[calc(100dvh-var(--top))] tall:grid-rows-[auto_minmax(0,1fr)]"
+    >
       <section
         ref={listRef}
-        className={`border-line sm:sticky sm:top-(--bar) sm:h-[calc(100dvh-var(--bar))] sm:self-start sm:overflow-y-auto sm:overscroll-contain sm:border-r tall:flex tall:flex-col ${openId ? 'max-sm:hidden' : ''}`}
+        // With enough height, its heading is above both and only the rows are
+        // beside the details. Otherwise the heading scrolls away with the rows.
+        className={`border-road sm:sticky sm:top-0 sm:h-dvh sm:self-start sm:overflow-y-auto sm:overscroll-contain sm:border-r-3 tall:contents ${openId ? 'max-sm:hidden' : ''}`}
       >
         {list}
       </section>
@@ -67,25 +75,25 @@ export function Split({
         ref={detailRef}
         tabIndex={-1}
         aria-label="Details"
-        className={`@container min-w-0 outline-none sm:py-6 sm:pl-6 lg:pl-9 ${openId ? '' : 'max-sm:hidden'}`}
+        className={`@container min-w-0 outline-none sm:overflow-x-clip sm:p-6 lg:px-9 tall:col-start-2 tall:row-start-2 tall:overflow-x-hidden tall:overflow-y-auto tall:overscroll-contain ${openId ? '' : 'max-sm:hidden'}`}
       >
         <h1 className="sr-only sm:hidden">{title}</h1>
         {openId && (
           <Link
             href={back.href}
-            className="-mt-2 mb-4 inline-flex min-h-11 items-center gap-2 font-medium sm:hidden"
+            className="relative z-1 -mt-2 mb-4 inline-flex min-h-11 items-center gap-2 font-semibold sm:hidden"
           >
             <ArrowLeft className="size-4.5" aria-hidden />
             {back.text}
           </Link>
         )}
-        {children}
+        <div className="max-w-5xl">{children}</div>
       </section>
     </div>
   );
 }
 
-/** The title and the filters. They stay while the rows scroll, if it is tall. */
+/** The title and the filters, above the road. */
 export const ListHeader = ({
   title,
   children,
@@ -93,15 +101,15 @@ export const ListHeader = ({
   title: string;
   children: ReactNode;
 }) => (
-  <header className="space-y-3 pb-4 sm:px-6 sm:pt-6 lg:pl-9">
-    <h1 className="text-title-phone font-semibold sm:text-title">{title}</h1>
+  <header className="scene flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pb-6 sm:px-6 sm:pt-6 lg:px-9 tall:col-span-full">
+    <h1 className="headline text-title">{title}</h1>
     {children}
   </header>
 );
 
 /** Everything under the header: rows, or why there are none. */
 export const ListBody = ({ children }: { children: ReactNode }) => (
-  <div className="max-sm:-mx-4 max-sm:overflow-clip tall:min-h-0 tall:flex-1 tall:overflow-y-auto tall:overscroll-contain">
+  <div className="@container border-road max-sm:-mx-4 max-sm:overflow-clip tall:min-h-0 tall:overflow-y-auto tall:border-r-3 tall:overscroll-contain">
     {children}
   </div>
 );
@@ -117,12 +125,14 @@ export interface ListItem {
   href: string;
   title: string;
   note: ReactNode;
+  /** The route, and its result in a word where there is room for both. */
   mark?: ReactNode;
+  word?: ReactNode;
 }
 
 /** A long list has hundreds, so each is drawn again only if it changes. */
 const ListRow = memo(function ListRow({
-  item: { id, createdAt, href, title, note, mark },
+  item: { id, createdAt, href, title, note, mark, word },
   isOpen,
   isTabStop,
   onFocus,
@@ -145,20 +155,27 @@ const ListRow = memo(function ListRow({
         tabIndex={isTabStop ? 0 : -1}
         onFocus={() => onFocus(id)}
         aria-current={isOpen ? 'true' : undefined}
-        className={`grid min-h-14 scroll-my-10 grid-cols-[minmax(0,1fr)_auto_4rem] items-center gap-3 px-4 py-2 focus-visible:-outline-offset-2 sm:px-6 lg:pl-9 ${isOpen ? '' : 'hover:bg-tint'}`}
+        className={`flex min-h-16 scroll-my-10 items-center gap-4 px-4 py-2.5 focus-visible:-outline-offset-2 sm:px-6 lg:pl-9 ${isOpen ? '' : 'hover:bg-tint'}`}
       >
-        <span className="min-w-0">
-          <span className="block truncate font-medium">{title}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{title}</span>
           <span className="block truncate text-small text-soft">{note}</span>
         </span>
-        <span>{mark}</span>
-        <time
-          dateTime={createdAt}
-          title={fullTime(createdAt)}
-          className="text-end text-small whitespace-nowrap text-soft"
-        >
-          {clockTime(createdAt)}
-        </time>
+        <span className="grid shrink-0 items-center gap-x-3 @min-[24rem]:grid-cols-[auto_4.5rem] @min-[24rem]:justify-items-end">
+          <span className="@min-[24rem]:row-span-2">{mark}</span>
+          {word && (
+            <span className="text-small font-medium @max-[24rem]:sr-only">
+              {word}
+            </span>
+          )}
+          <time
+            dateTime={createdAt}
+            title={fullTime(createdAt)}
+            className="text-small whitespace-nowrap text-soft"
+          >
+            {clockTime(createdAt)}
+          </time>
+        </span>
       </Link>
     </li>
   );
@@ -256,7 +273,7 @@ export function List({
     <div ref={root} role="group" aria-label={label} onKeyDown={onKeyDown}>
       {[...days].map(([day, rows]) => (
         <section key={day}>
-          <h2 className="sticky top-0 z-1 bg-ground px-4 max-sm:top-(--bar) py-2 text-small font-medium text-soft sm:px-6 lg:pl-9">
+          <h2 className="sticky top-0 z-1 bg-ground px-4 max-sm:top-(--bar) py-2 text-small font-semibold text-soft sm:px-6 lg:pl-9">
             {day}
           </h2>
           <ul className="isolate">
@@ -276,6 +293,20 @@ export function List({
   );
 }
 
+/** What happened, above the road. The drawing stands on it if there is room. */
+export const DetailsTop = ({
+  drawing,
+  children,
+}: {
+  drawing?: ReactNode;
+  children: ReactNode;
+}) => (
+  <header className="scene mb-8 flex items-end justify-between gap-x-8 pb-2">
+    <div className="min-w-0 flex-1 pb-6">{children}</div>
+    <div className="shrink-0 @max-[30rem]:hidden">{drawing}</div>
+  </header>
+);
+
 /** Where the details will be. `children` help to read the list. */
 export const NothingPicked = ({
   title,
@@ -284,13 +315,13 @@ export const NothingPicked = ({
   title: string;
   children?: ReactNode;
 }) => (
-  <div className="max-w-prose space-y-8">
-    <div>
-      <p className="text-section font-semibold">{title}</p>
-      <p className="mt-2 text-soft pointer-coarse:hidden">
+  <>
+    <DetailsTop drawing={<Pigeon className="h-24" />}>
+      <p className="headline text-detail text-balance">{title}</p>
+      <p className="mt-3 text-soft pointer-coarse:hidden">
         With the keyboard, move with the arrow keys and open with Enter.
       </p>
-    </div>
+    </DetailsTop>
     {children}
-  </div>
+  </>
 );

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, fieldError, otherError } from '@/lib/api';
 import { useProject } from '@/lib/use-project';
+import { Band } from './band';
 import { Field } from './forms';
 import { Select } from './select';
 import { Actions, Dialog, SecretDialog } from './overlays';
@@ -12,7 +13,14 @@ import { Button, Notice } from './ui';
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Creates a key and shows it once. Closing it forgets the key. */
-export function ApiKeyForm({ onClose }: { onClose: () => void }) {
+export function ApiKeyForm({
+  inBand = false,
+  onClose,
+}: {
+  /** On the page of the keys. Elsewhere it is a dialog. */
+  inBand?: boolean;
+  onClose: () => void;
+}) {
   const { projectId, path } = useProject();
   const queries = useQueryClient();
   const [days, setDays] = useState('');
@@ -42,8 +50,9 @@ export function ApiKeyForm({ onClose }: { onClose: () => void }) {
       </SecretDialog>
     );
   }
+  const Box = inBand ? Band : Dialog;
   return (
-    <Dialog title="Create API key" onClose={onClose}>
+    <Box title="Create API key" onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(event) => {
@@ -80,6 +89,6 @@ export function ApiKeyForm({ onClose }: { onClose: () => void }) {
           </Button>
         </Actions>
       </form>
-    </Dialog>
+    </Box>
   );
 }

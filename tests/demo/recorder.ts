@@ -121,8 +121,8 @@ export function addPointer(): void {
     const pointer = document.createElement('div');
     pointer.style.cssText =
       'position:fixed;z-index:9999;pointer-events:none;width:22px;height:22px;' +
-      'margin:-11px;border-radius:50%;background:#1a245055;border:2px solid #fff;' +
-      'box-shadow:0 0 0 1px #1a245088;left:-50px;transition:scale .12s';
+      'margin:-11px;border-radius:50%;background:#0d163355;border:2px solid #fff;' +
+      'box-shadow:0 0 0 1px #0d163388;left:-50px;transition:scale .12s';
     document.documentElement.append(pointer);
     addEventListener('mousemove', ({ clientX, clientY }) => {
       pointer.style.left = `${clientX}px`;
@@ -141,7 +141,7 @@ function showCaption(text: string): void {
     caption.style.cssText =
       'position:fixed;z-index:9998;bottom:28px;left:50%;translate:-50%;' +
       'width:max-content;max-width:1000px;padding:14px 26px;border-radius:10px;' +
-      'background:#1a2450;color:#fff;font:500 23px/1.35 var(--font-radio-canada);' +
+      'background:#0d1633;color:#fff;font:500 23px/1.35 var(--font-radio-canada);' +
       'text-align:center;pointer-events:none';
     document.documentElement.append(caption);
   }
@@ -153,10 +153,10 @@ function showCard([title, text]: string[]): void {
   card.id = 'demo-card';
   card.style.cssText =
     'position:fixed;inset:0;z-index:9999;display:grid;place-content:center;' +
-    'gap:18px;padding:0 140px;background:#1a2450;color:#fff;' +
+    'gap:18px;padding:0 140px;background:#0d1633;color:#fff;' +
     'font:400 28px/1.45 var(--font-radio-canada);white-space:pre-line';
   const heading = document.createElement('strong');
-  heading.style.cssText = 'font-size:68px;line-height:1.1;font-weight:600';
+  heading.style.cssText = 'font:700 72px/1.1 var(--font-radio-canada-big)';
   heading.textContent = title!;
   card.append(heading, text!);
   document.documentElement.append(card);

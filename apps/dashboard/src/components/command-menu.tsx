@@ -73,7 +73,7 @@ export function CommandMenu({
         <Dialog.Popup
           ref={leaves}
           data-modal
-          className="floats pops fixed top-[12dvh] left-1/2 flex max-h-[70dvh] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 flex-col rounded-dialog outline-none"
+          className="floats pops fixed top-[12dvh] left-1/2 flex max-h-[70dvh] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 flex-col rounded-control outline-none"
         >
           <Dialog.Title className="sr-only">Search</Dialog.Title>
           <Autocomplete.Root
@@ -94,7 +94,7 @@ export function CommandMenu({
               <Autocomplete.Input
                 aria-label="Search pages, actions and projects"
                 placeholder="Page, project or event type"
-                className="min-h-12 w-full bg-transparent text-field outline-none placeholder:text-soft"
+                className="min-h-12 w-full bg-transparent text-body outline-none placeholder:text-ink/70"
               />
             </div>
             <Autocomplete.Empty className="px-4 py-6 text-soft empty:hidden">

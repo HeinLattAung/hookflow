@@ -5,13 +5,11 @@ import { useSearchParams } from 'next/navigation';
 import { useActionState } from 'react';
 import { fieldError, otherError, signIn } from '@/lib/api';
 import { safePath } from '@/lib/format';
-import { recovered } from '@/lib/simulation';
-import { DeliveryRoute } from './delivery-route';
+import { Pigeon } from './drawings';
 import { Field } from './forms';
 import { Logo } from './logo';
+import { Doorstep } from './public/doorstep';
 import { Button, Notice } from './ui';
-
-const PICTURE = recovered(2);
 
 interface State {
   error: Error | null;
@@ -48,27 +46,24 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const action = isNew ? 'Create account' : 'Sign in';
   return (
     <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1">
-      <div className="night flex flex-col px-4 py-4 sm:px-6 lg:px-9 lg:py-8">
-        <Link href="/" className="tap w-fit rounded-control">
+      <div className="night road flex items-end justify-between gap-x-6 overflow-clip px-4 pt-2 sm:px-6 lg:flex-col lg:items-stretch lg:border-b-0 lg:px-9 lg:pt-8">
+        <Link
+          href="/"
+          className="tap w-fit self-center rounded-control lg:self-start"
+        >
           <Logo />
         </Link>
-        <div className="my-auto hidden py-10 lg:block">
-          <p className="max-w-[9em] text-display font-semibold tracking-[-0.02em] text-balance">
-            A failed webhook is not a lost webhook
-          </p>
-          {/* Only a picture here, so the keyboard goes straight to the form. */}
-          <div inert className="@container mt-14 max-w-xl">
-            <DeliveryRoute
-              delivery={PICTURE}
-              picked={undefined}
-              onPick={() => undefined}
-            />
-          </div>
+        <Pigeon className="h-12 lg:hidden" />
+        <p className="mt-[clamp(1.5rem,5vh,4.5rem)] mb-auto max-w-[5.6em] headline text-display max-lg:hidden">
+          Come in, we’re open
+        </p>
+        <div className="mt-8 max-lg:hidden">
+          <Doorstep />
         </div>
       </div>
       <div className="mx-auto w-full max-w-sm self-center px-4 py-10 max-lg:self-start sm:px-0">
         <form className="space-y-4" action={submit}>
-          <h1 className="mb-6 text-title-phone font-semibold">
+          <h1 className="mb-6 headline text-detail">
             {isNew ? 'Create your account' : 'Sign in'}
           </h1>
           {isNew && (

@@ -150,7 +150,9 @@ describe('dead letters and replay (e2e)', () => {
     const { body: list } = await owner
       .call('get', `${path}/replays`)
       .expect(200);
-    expect(list).toMatchObject({ data: [{ id }] });
+    expect(list).toMatchObject({
+      data: [{ id, deliveries: { pending: 1 } }],
+    });
   });
 
   it('runs one bulk replay per project at a time', async () => {

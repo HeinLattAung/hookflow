@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Field } from '@/components/forms';
 import { Confirm } from '@/components/overlays';
+import { Signpost } from '@/components/page-drawings';
+import { Lead, PageTop } from '@/components/page-top';
 import { toast } from '@/components/toasts';
 import {
   Button,
   CopyButton,
   Fact,
   Facts,
-  Heading,
   Loading,
   Notice,
 } from '@/components/ui';
@@ -23,21 +24,30 @@ import { useProject } from '@/lib/use-project';
 export function Settings() {
   const { project, organization, can } = useProject();
   const [deleting, setDeleting] = useState(false);
+  // Typed, so that the sign above changes with it.
+  const [name, setName] = useState<string>();
   if (!project || !organization) return <Loading />;
   const canManage = can('admin');
   return (
     <>
-      <Heading title="Settings" />
+      <PageTop
+        title="Settings"
+        drawing={<Signpost name={name?.trim() || project.name} />}
+      >
+        {!canManage && (
+          <Lead>Only admins and owners can change these settings.</Lead>
+        )}
+      </PageTop>
       <div className="@container max-w-2xl space-y-10">
-        {canManage ? (
-          <Rename project={project} />
-        ) : (
-          <p className="text-soft">
-            Only admins and owners can change these settings.
-          </p>
+        {canManage && (
+          <Rename
+            project={project}
+            name={name ?? project.name}
+            setName={setName}
+          />
         )}
         <section>
-          <h2 className="mb-3 text-section font-semibold">About</h2>
+          <h2 className="mb-3 headline text-section">About</h2>
           <Facts>
             {!canManage && <Fact name="Name">{project.name}</Fact>}
             <Fact name="Organization">{organization.name}</Fact>
@@ -49,13 +59,13 @@ export function Settings() {
           </div>
         </section>
         {canManage && (
-          <section className="border-t border-line pt-8">
-            <h2 className="text-section font-semibold">Delete this project</h2>
+          <section className="border-t border-line pt-10">
+            <h2 className="headline text-section">Delete this project</h2>
             <p className="mt-2 mb-4 text-soft">
               Its API keys stop working at once, and nothing more is sent.
               Nobody can open its events and deliveries any more.
             </p>
-            <Button onClick={() => setDeleting(true)} className="text-red">
+            <Button onClick={() => setDeleting(true)} className="text-bad!">
               Delete project
             </Button>
           </section>
@@ -68,9 +78,16 @@ export function Settings() {
   );
 }
 
-function Rename({ project }: { project: Project }) {
+function Rename({
+  project,
+  name,
+  setName,
+}: {
+  project: Project;
+  name: string;
+  setName: (name: string) => void;
+}) {
   const queries = useQueryClient();
-  const [name, setName] = useState(project.name);
   const save = useMutation({
     mutationFn: () =>
       api<Project>(`/v1/projects/${project.id}`, {

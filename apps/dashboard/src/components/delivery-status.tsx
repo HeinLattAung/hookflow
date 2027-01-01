@@ -16,14 +16,19 @@ const STATUS: Record<
   DeliveryStatus,
   [text: string, color: string, icon: LucideIcon]
 > = {
-  succeeded: ['Delivered', 'text-blue', CircleCheck],
-  pending: ['Waiting', 'text-amber', Clock],
-  processing: ['Sending', 'text-amber', Send],
-  dead: ['Failed', 'text-red', CircleX],
+  succeeded: ['Delivered', 'text-good', CircleCheck],
+  pending: ['Waiting', 'text-wait', Clock],
+  processing: ['Sending', 'text-wait', Send],
+  dead: ['Failed', 'text-bad', CircleX],
   canceled: ['Canceled', 'text-soft', Ban],
 };
 
 export const statusText = (status: DeliveryStatus) => STATUS[status][0];
+
+/** Only the word, in its colour. */
+export const StatusWord = ({ status }: { status: DeliveryStatus }) => (
+  <span className={STATUS[status][1]}>{STATUS[status][0]}</span>
+);
 
 export function Status({ status }: { status: DeliveryStatus }) {
   const [text, color, Icon] = STATUS[status];
@@ -83,29 +88,25 @@ export function Route({
       className={color}
     >
       <title>{label}</title>
-      {places.length > 0 && (
-        <line x1={EDGE} x2={end} y1="7" y2="7" stroke="currentColor" />
-      )}
-      {places.map((x) => (
-        <circle
-          key={x}
-          cx={x}
-          cy="7"
-          r="3.5"
-          strokeWidth="1.5"
-          className="fill-ground stroke-red"
-        />
+      {places.map((x, index) => (
+        <g key={x} strokeWidth="2" strokeLinecap="round">
+          <path d={`M${x - 3} 4l6 6m0-6-6 6`} className="stroke-red" />
+          <path
+            d={`M${x + 5.5} 7H${(places[index + 1] ?? end) - 5.5}`}
+            stroke="currentColor"
+          />
+        </g>
       ))}
       {/* A new result pops up, but not those that were there from the start. */}
       <g key={result} className={result === first ? '' : 'arrives'}>
         {status === 'succeeded' && places.length === 0 ? (
-          <rect
-            x={end - 2}
-            y="1"
-            width="4"
-            height="12"
-            rx="1"
-            fill="currentColor"
+          <circle
+            cx={end}
+            cy="7"
+            r="4.5"
+            fill="none"
+            strokeWidth="2"
+            stroke="currentColor"
           />
         ) : status === 'succeeded' ? (
           <circle cx={end} cy="7" r="5" fill="currentColor" />

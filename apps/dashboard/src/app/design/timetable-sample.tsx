@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Segments } from '@/components/segments';
 import { Timetable } from '@/components/timetable';
+import { signsOf } from '@/lib/signs';
+import { doorOf } from '@/lib/timetable';
 import type { Analytics, DeliveryStatus, LateDelivery } from '@/lib/types';
 
 const MINUTE = 60_000;
@@ -14,6 +16,7 @@ const ENDPOINTS = ['warehouse', 'billing', 'email'].map((name) => ({
   id: name,
   url: `https://${name}.example.com/hooks`,
 }));
+const SIGNS = signsOf(ENDPOINTS);
 
 const late = (
   minute: number,
@@ -113,10 +116,15 @@ function sample(asTotals: boolean): Analytics {
 
 export default function TimetableSample() {
   const [view, setView] = useState('single');
+  const hour = sample(false);
   return (
     <Timetable
       analytics={sample(view === 'totals')}
-      endpoints={ENDPOINTS}
+      endpoints={ENDPOINTS.map((endpoint, number) => ({
+        ...endpoint,
+        shop: { sign: SIGNS.get(endpoint.id)!, number },
+        door: doorOf(hour, endpoint.id),
+      }))}
       hrefOf={() => '/design'}
     >
       <Segments

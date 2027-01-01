@@ -6,8 +6,8 @@ test.use({ mayRefuse: true });
 
 test('scripts injected into the first page do not run', async ({ page }) => {
   await attack(page, '/', async () => {
-    await page.getByRole('button', { name: 'Break the receiver' }).click();
-    await expect(page.getByText('HookFlow keeps trying')).toBeVisible();
+    await page.getByRole('button', { name: 'Close Night Shop' }).click();
+    await expect(page.getByText('Nobody answered. The next')).toBeVisible();
   });
 });
 

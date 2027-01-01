@@ -9,9 +9,9 @@ import type { DeliveryDetail } from '@/lib/types';
 
 const MARKS = {
   bad: 'fill-ground stroke-red [&_path]:stroke-red',
-  end: 'fill-red stroke-red [&_path]:stroke-on-action',
-  good: 'fill-blue stroke-blue [&_path]:stroke-on-action',
-  next: 'fill-ground stroke-amber [stroke-dasharray:3_3]',
+  end: 'fill-red stroke-red [&_path]:stroke-on-mark',
+  good: 'fill-green stroke-green [&_path]:stroke-on-mark',
+  next: 'fill-ground stroke-amber [stroke-dasharray:0.1_4.9] [stroke-linecap:round]',
   now: 'breathes fill-ground stroke-amber',
   stopped: 'fill-ground stroke-soft [&_path]:stroke-soft',
 };
@@ -28,12 +28,12 @@ const Mark = ({ kind, motion }: { kind: MarkKind; motion: string }) => (
   <svg
     viewBox="0 0 20 20"
     aria-hidden
-    className={`size-7 shrink-0 @max-[35rem]:order-first [stroke-width:1.8] ${MARKS[kind]} ${motion}`}
+    className={`size-7 shrink-0 @max-[35rem]:order-first [stroke-width:2.6] ${MARKS[kind]} ${motion}`}
   >
     {kind === 'end' ? (
       <rect x="2" y="2" width="16" height="16" rx="1" />
     ) : (
-      <circle cx="10" cy="10" r="8.9" />
+      <circle cx="10" cy="10" r="8.5" />
     )}
     {PATHS[kind] && (
       <path
@@ -57,7 +57,7 @@ interface Stop {
 const STOP =
   'relative min-h-18 last:min-h-0 @min-[35rem]:min-h-0 @min-[35rem]:[flex:var(--length)_0_5.75rem] @min-[35rem]:last:flex-none';
 const LINE =
-  'origin-top-left absolute top-3.5 -bottom-3.5 left-3 w-0.75 @min-[35rem]:top-[2.625rem] @min-[35rem]:right-0 @min-[35rem]:bottom-auto @min-[35rem]:left-0 @min-[35rem]:h-0.75 @min-[35rem]:w-auto';
+  'origin-top-left absolute top-3.5 -bottom-3.5 left-2.75 w-1.5 @min-[35rem]:top-[2.5625rem] @min-[35rem]:right-0 @min-[35rem]:bottom-auto @min-[35rem]:left-0 @min-[35rem]:h-1.5 @min-[35rem]:w-auto';
 const CONTENT =
   'relative grid grid-cols-[1.75rem_6rem_auto] items-center gap-x-3 text-start @min-[35rem]:flex @min-[35rem]:flex-col @min-[35rem]:items-start';
 const TIME =
@@ -133,7 +133,7 @@ export function DeliveryRoute({
     });
   }, [attempts.length, status]);
   const line = {
-    succeeded: 'bg-blue',
+    succeeded: 'bg-green',
     dead: 'bg-red',
     canceled: 'bg-soft',
     pending: 'bg-amber',
@@ -169,7 +169,7 @@ export function DeliveryRoute({
                 motion again whenever the width changes. */}
             <Mark key={kind} kind={kind} motion={motion} />
             <span
-              className={`${motion && 'appears'} font-semibold whitespace-nowrap underline-offset-5 @min-[35rem]:mt-2 @min-[35rem]:block ${attempt?.attemptNumber === picked ? 'underline decoration-2' : ''}`}
+              className={`${motion && 'appears'} font-semibold whitespace-nowrap underline-offset-5 @min-[35rem]:mt-2 @min-[35rem]:block ${attempt && attempt.attemptNumber === picked ? 'underline decoration-2' : ''}`}
             >
               {text}
             </span>
@@ -182,7 +182,7 @@ export function DeliveryRoute({
             style={
               {
                 '--length': lengthOf(wait).toFixed(1),
-                ...(draws && { '--wait': `${index * 260}ms` }),
+                ...(draws && { '--delay': `${index * 260}ms` }),
               } as CSSProperties
             }
           >
@@ -211,7 +211,7 @@ export function DeliveryRoute({
                 data-wait
                 className={`${lineIsNew ? 'appears' : ''} absolute top-8 left-10 text-small whitespace-nowrap text-soft @min-[35rem]:top-12 @min-[35rem]:right-0 @min-[35rem]:left-7 @min-[35rem]:text-center`}
               >
-                <span className="sr-only">Then a wait of </span>
+                <span className="@min-[35rem]:sr-only">Waited </span>
                 {duration(wait < 1000 ? wait : Math.round(wait / 1000) * 1000)}
               </span>
             )}

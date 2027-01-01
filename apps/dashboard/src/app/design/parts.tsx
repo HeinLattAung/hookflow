@@ -5,10 +5,20 @@ import dynamic from 'next/dynamic';
 import { type ReactNode, useState } from 'react';
 import { DeliveryRoute } from '@/components/delivery-route';
 import { Route, Status } from '@/components/delivery-status';
+import { Pigeon, PostOffice, Shop } from '@/components/drawings';
+import {
+  Book,
+  Cap,
+  Caps,
+  Keys,
+  Letters,
+  Signpost,
+} from '@/components/page-drawings';
 import { Choices, Checkbox, Field } from '@/components/forms';
 import { Segments } from '@/components/segments';
 import { Select } from '@/components/select';
 import { ROLES } from '@/lib/roles';
+import { signsOf } from '@/lib/signs';
 import type { Role } from '@/lib/types';
 import { Logo } from '@/components/logo';
 import { HealthStrip } from '@/components/endpoint-health';
@@ -41,21 +51,28 @@ const TimetableSample = dynamic(() => import('./timetable-sample'), {
 
 const COLORS: [name: string, className: string, use: string][] = [
   ['ground', 'bg-ground', 'Page'],
-  ['tint', 'bg-tint', 'Code, row under the pointer'],
+  ['stage', 'bg-stage', 'Headings with a drawing'],
+  ['tint', 'bg-tint', 'Row under the pointer'],
   ['picked', 'bg-picked', 'Selected row'],
   ['line', 'bg-line', 'Dividers'],
-  ['control', 'bg-control', 'Edges of fields and buttons'],
+  ['edge', 'bg-edge', 'Edges of fields and buttons'],
+  ['road', 'bg-road', 'The line below a heading'],
   ['ink', 'bg-ink', 'Text'],
   ['soft', 'bg-soft', 'Secondary text'],
-  ['frame', 'bg-frame', 'Navigation'],
-  ['frame-pick', 'bg-frame-pick', 'Current page in the navigation'],
-  ['frame-soft', 'bg-frame-soft', 'Other pages in the navigation'],
+  ['frame', 'bg-frame', 'Navigation, forms in a page'],
+  ['ice', 'bg-ice', 'Current page'],
+  ['night', 'bg-night', 'Text on ice'],
   ['action', 'bg-action', 'Main button'],
   ['on-action', 'bg-on-action', 'Text on the main button'],
-  ['blue', 'bg-blue', 'Delivered, focus ring'],
-  ['red', 'bg-red', 'Failed, errors, deleting'],
-  ['red-tint', 'bg-red-tint', 'Behind an error'],
-  ['amber', 'bg-amber', 'Waiting or sending'],
+  ['code', 'coded', 'Payloads, answers, keys'],
+  ['green', 'bg-green', 'Marks: delivered'],
+  ['good', 'bg-good', 'Words: delivered'],
+  ['red', 'bg-red', 'Marks: failed'],
+  ['bad', 'bg-bad', 'Words: failed, errors'],
+  ['amber', 'bg-amber', 'Marks: waiting or sending'],
+  ['wait', 'bg-wait', 'Words: waiting or sending'],
+  ['on-mark', 'bg-on-mark', 'Tick or cross in a mark'],
+  ['focus', 'bg-focus', 'Focus ring'],
 ];
 
 const ROUTES: [DeliveryStatus, number, string][] = [
@@ -102,9 +119,7 @@ export function Parts() {
       <Logo />
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-title-phone font-semibold sm:text-title">
-            Design parts
-          </h1>
+          <h1 className="headline text-title">Design parts</h1>
           <p className="mt-2 max-w-prose text-soft">
             Every shared part in every state, with sample data. The rules are in
             DESIGN.md.
@@ -126,6 +141,7 @@ export function Parts() {
       </div>
       <Colors />
       <Type />
+      <Drawings />
       <Buttons />
       <Fields />
       <Health />
@@ -182,7 +198,7 @@ export function Parts() {
         <div className="max-w-52 space-y-2">
           <UrlInRow url="https://shop.example.com/webhooks/warehouse" />
           <UrlInRow url="https://shop.example.com/webhooks/email" />
-          <p className="text-section font-semibold">
+          <p className="headline text-section">
             <UrlInTitle url="https://shop.example.com/webhooks/warehouse" />
           </p>
         </div>
@@ -196,8 +212,8 @@ export function Parts() {
 }
 
 const Part = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="mt-10 border-t border-line pt-6">
-    <h2 className="mb-6 text-section font-semibold">{title}</h2>
+  <section className="mt-16">
+    <h2 className="mb-6 headline text-section">{title}</h2>
     <div className="space-y-6">{children}</div>
   </section>
 );
@@ -219,10 +235,10 @@ const Colors = () => (
       {COLORS.map(([name, className, use]) => (
         <li key={name} className="flex items-center gap-3">
           <span
-            className={`size-10 shrink-0 rounded-control border border-control ${className}`}
+            className={`size-10 shrink-0 edged rounded-control ${className}`}
           />
           <span>
-            <span className="block font-medium">{name}</span>
+            <span className="block font-semibold">{name}</span>
             <span className="text-small text-soft">{use}</span>
           </span>
         </li>
@@ -233,15 +249,18 @@ const Colors = () => (
 
 const Type = () => (
   <Part title="Type">
-    <p className="text-title font-semibold">Page title, 28</p>
-    <p className="text-title-phone font-semibold">Page title on a phone, 24</p>
-    <p className="text-section font-semibold">Section title, 18</p>
+    <p className="headline text-title">Page title, 34 to 48</p>
+    <p className="headline text-detail">Title of details, 28 to 40</p>
+    <p className="headline text-section">Section title, 22 to 26</p>
+    <p className="max-w-prose text-lead">
+      Sentence below a title, 18. Every event is saved before HookFlow answers.
+    </p>
     <p className="max-w-prose">
-      Text, 15. Every event is saved before HookFlow answers, then sent to each
+      Text, 16. Every event is saved before HookFlow answers, then sent to each
       endpoint that wants it.
     </p>
-    <p className="font-medium">Name in a list, 15</p>
-    <p className="text-small text-soft">Secondary text, 14</p>
+    <p className="font-semibold">Name in a list, 16</p>
+    <p className="text-small text-soft">Secondary text, 15</p>
     <p className="font-mono text-code">Code, 13: whsec_Il1O0</p>
     <p>
       Equal figures: 05:31:11 and 18:48:08
@@ -250,6 +269,75 @@ const Type = () => (
     </p>
   </Part>
 );
+
+const STREET = [
+  'https://night-shop.example/webhooks',
+  'https://accounting.example/hooks',
+  'https://api.corner-bakery.example',
+  'https://shop.example.com/hooks/warehouse',
+  'https://shop.example.com/hooks/email',
+  'http://localhost:4000/hooks',
+].map((url) => ({ id: url, url }));
+const SIGNS = signsOf(STREET);
+
+function Drawings() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <Part title="Drawings">
+      <State name="Each endpoint is a shop, and its sign comes from the address">
+        <Button onClick={() => setIsOpen(!isOpen)}>
+          {isOpen ? 'Close the first shop' : 'Open the first shop'}
+        </Button>
+        <ul className="road mt-4 flex gap-4 overflow-x-auto bg-stage px-4 pt-6">
+          {STREET.map(({ id }, number) => (
+            <li key={id} className="shrink-0">
+              <Shop
+                sign={SIGNS.get(id)!}
+                number={number}
+                isOpen={number > 0 || isOpen}
+                label={`${SIGNS.get(id)}, ${number > 0 || isOpen ? 'open' : 'closed'}`}
+                className="h-32"
+              />
+            </li>
+          ))}
+        </ul>
+      </State>
+      <State name="Small, in a row of a list">
+        <div className="flex gap-3">
+          {[true, false].map((isOpen) => (
+            <span key={String(isOpen)} className="rounded-small bg-stage p-1">
+              <Shop sign="" number={1} isOpen={isOpen} className="h-10" />
+            </span>
+          ))}
+        </div>
+      </State>
+      <State name="The post office, and the courier with and without a letter">
+        <div className="road flex flex-wrap items-end gap-8 bg-stage px-4 pt-6">
+          <PostOffice className="h-56" />
+          <Pigeon />
+          <Pigeon withLetter className="mb-10 h-28" />
+          <Pigeon withLetter isFlying className="mb-10 h-32" />
+        </div>
+      </State>
+      <State name="In the heading of a single page">
+        <div className="road flex flex-wrap items-end gap-8 bg-stage px-4 pt-6">
+          <Letters />
+          <Keys />
+          <Caps />
+          <Book />
+          <Signpost name="Myanmar Shop" />
+        </div>
+      </State>
+      <State name="The cap of a member, by role">
+        <div className="flex w-fit gap-3 bg-stage p-2">
+          {ROLES.map(({ role }) => (
+            <Cap key={role} role={role} />
+          ))}
+        </div>
+      </State>
+    </Part>
+  );
+}
 
 function Buttons() {
   const kinds = [
@@ -333,6 +421,26 @@ function Fields() {
         onChange={setRole}
         options={ROLES.map(({ role, ...rest }) => ({ value: role, ...rest }))}
       />
+      <State name="On the blue band of a form that opens in a page">
+        <div className="framed space-y-5 p-6">
+          <div className="grid items-start gap-6 sm:grid-cols-2">
+            <Field
+              label="Event types on blue"
+              placeholder="order.created"
+              hint="Separate them with commas."
+            />
+            <Field
+              label="Mistake on blue"
+              defaultValue="htp://example.com"
+              error="Start the URL with https://"
+            />
+          </div>
+          <Line>
+            <Button kind="primary">Add endpoint</Button>
+            <Button>Cancel</Button>
+          </Line>
+        </div>
+      </State>
       <div className="flex flex-wrap gap-x-6">
         <Checkbox>Off</Checkbox>
         <Checkbox defaultChecked>On</Checkbox>
@@ -359,7 +467,7 @@ const Health = () => (
   <Part title="Health of an endpoint">
     <Line>
       <HealthStrip buckets={HOURS} />
-      <span className="text-small font-medium text-red">10 need you</span>
+      <span className="text-small font-semibold text-bad">10 need you</span>
     </Line>
   </Part>
 );

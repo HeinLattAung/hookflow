@@ -70,13 +70,16 @@ The second version starts from one idea: **a webhook has a route.** It is tried,
 
 ![One delivery with three failed attempts and the fourth that arrived](media/delivery-light.png)
 
-- **Three directions first.** They were built as real screens with the same outage, before any change to the app. [Why this one won](decisions/0003-design-direction.md).
-- **The title answers the question.** "Nothing needs you" or "10 deliveries did not reach localhost:4999/warehouse", with the button that helps beside it.
-- **Blue only means delivered.** So buttons are dark, and colour never says something alone: there is always a shape or a word.
+The third version keeps that layout and tells it as a story: **HookFlow is a small post office at night.** A pigeon carries each webhook to a shop, and every endpoint is a shop. If the shutter is down, nobody takes the webhook, so the pigeon waits and knocks again. Someone who has never heard of webhooks can follow it.
+
+- **Prototypes first.** Three directions were built as screens before the second version, and three looks before the third, and only then the app was changed. [The route](decisions/0003-design-direction.md), [the night](decisions/0008-night-design.md).
+- **The picture never replaces the fact.** A title may say "Nobody answered", but 503 stands beside it. Buttons, tables and errors use exact words.
+- **The title answers the question.** It names the shop that is closed, with the button that helps beside it.
+- **Colour never says something alone.** Green is delivered and red is failed, and there is always a shape or a word as well.
 - **The rules are written down.** [DESIGN.md](../DESIGN.md) says what belongs where, and one page of the app shows every part in every state.
 - **Motion shows what changed,** and nothing else moves. It uses only what the browser can move without drawing the page again.
 
-The price: the drawings are hand-made and have limits. With more than 60 late deliveries in an hour, a lane shows totals instead.
+The price: the drawings are hand-made and have limits. With more than 60 late deliveries in an hour, a lane shows totals instead, and more than eight endpoints are a list instead of a street.
 
 ## Fast on a slow computer
 
@@ -84,17 +87,18 @@ Speed was measured before anything was changed, with a browser four times slower
 
 | First visit | Scripts before | Scripts now |
 | ----------- | -------------: | ----------: |
-| Public page |         294 KB |      183 KB |
-| Sign in     |         247 KB |      169 KB |
+| Public page |         294 KB |      186 KB |
+| Sign in     |         247 KB |      170 KB |
 
-With a million events in one project, lists open in about 10 ms, and the analytics of 30 days went from 578 to 225 ms. The price is in the app itself: its scripts come later, but all together they grew from 318 to 349 KB. [All results](architecture/performance.md)
+With a million events in one project, lists open in about 10 ms, and the analytics of 30 days went from 578 to 225 ms. The price is in the app itself: its scripts come later, but all together they grew from 318 to 340 KB. [All results](architecture/performance.md)
 
-## Bugs that the tests found
+## Bugs found on the way
 
 - **A password in the address.** Whoever pressed "Sign in" before the scripts had loaded sent the email and the password as part of the page's address.
 - **An open redirect.** The sign-in page accepted `/.//evil.test` as a path of its own site. The browser reads it as another site.
 - **Monitoring that failed when it was needed.** With Redis down, the metrics page waited forever. It now answers within 3 seconds and leaves out what it cannot read.
 - **Numbers that lied.** With the worker down, Grafana still showed PostgreSQL as "Up", its last known state. It now says "Unknown".
+- **A secret that never appeared.** Adding the first endpoint changed the page around the form, so React threw the form away together with the new signing secret. A review before the release found it, and now a test does.
 - **Data out of reach.** Long payloads could not be scrolled with the keyboard in every browser. The accessibility test found it.
 
 To check the tests themselves, parts of the code were broken on purpose. Where no test noticed, a better one was written.

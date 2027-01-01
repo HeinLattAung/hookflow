@@ -3,9 +3,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { ApiKeyForm } from '@/components/api-key-form';
+import { BandButton } from '@/components/band';
 import { Confirm } from '@/components/overlays';
+import { Keys } from '@/components/page-drawings';
+import { Lead, PageTop } from '@/components/page-top';
 import { Fetching } from '@/components/states';
-import { Button, Empty, Heading, Panel, Time } from '@/components/ui';
+import { Button, Empty, Panel, Time } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { ApiKey } from '@/lib/types';
 import { useFilters } from '@/lib/use-filters';
@@ -35,18 +38,27 @@ export function ApiKeys() {
     !revokedAt && !(expiresAt && Date.parse(expiresAt) <= keys.dataUpdatedAt);
   const active = (keys.data ?? []).filter(isActive);
   const ended = (keys.data ?? []).filter((key) => !isActive(key));
-  const create = (
-    <Button kind="primary" onClick={() => set('new', 'true')}>
-      Create API key
-    </Button>
-  );
+  const isAdding = canManage && !!filters.new;
   return (
     <>
-      <Heading title="API keys">{canManage && !isEmpty && create}</Heading>
+      <PageTop
+        title="API keys"
+        action={
+          canManage && (
+            <BandButton isOpen={isAdding} onOpen={() => set('new', 'true')}>
+              Create API key
+            </BandButton>
+          )
+        }
+        drawing={<Keys />}
+      >
+        <Lead>Your server shows a key with every event it hands in.</Lead>
+      </PageTop>
+      {isAdding && <ApiKeyForm inBand onClose={() => set('new', '')} />}
       <Fetching query={keys} />
       {isEmpty && (
         <Panel>
-          <Empty title="No API keys yet" action={canManage && create}>
+          <Empty title="No API keys yet">
             Your server needs one to send events.{' '}
             {!canManage && 'An admin or owner can create it.'}
           </Empty>
@@ -78,7 +90,7 @@ export function ApiKeys() {
       )}
       {ended.length > 0 && (
         <details className="mt-8">
-          <summary className="w-fit cursor-pointer py-1 font-medium pointer-coarse:py-2.5">
+          <summary className="w-fit cursor-pointer py-1 font-semibold pointer-coarse:py-2.5">
             {ended.length} revoked or expired
           </summary>
           <div className="mt-3">
@@ -89,9 +101,6 @@ export function ApiKeys() {
             </KeyList>
           </div>
         </details>
-      )}
-      {canManage && filters.new && (
-        <ApiKeyForm onClose={() => set('new', '')} />
       )}
       {revoking && (
         <Confirm
@@ -111,9 +120,11 @@ export function ApiKeys() {
 }
 
 const KeyList = ({ children }: { children: ReactNode }) => (
-  <Panel>
-    <ul className="divide-y divide-line border-y border-line">{children}</ul>
-  </Panel>
+  <div className="max-w-5xl">
+    <Panel>
+      <ul className="divide-y divide-line border-y border-line">{children}</ul>
+    </Panel>
+  </div>
 );
 
 function Item({
@@ -127,10 +138,10 @@ function Item({
 }) {
   const { name, prefix, createdAt, lastUsedAt, expiresAt, revokedAt } = item;
   return (
-    <li className="flex items-center justify-between gap-4 px-3 py-3">
+    <li className="flex items-center justify-between gap-4 px-3 py-4">
       <div className="min-w-0">
         <p className="flex flex-wrap items-baseline gap-x-3">
-          <span className="font-medium [overflow-wrap:anywhere]">{name}</span>
+          <span className="font-semibold [overflow-wrap:anywhere]">{name}</span>
           <code className="text-soft">{prefix}…</code>
         </p>
         <p className="mt-0.5 flex flex-wrap gap-x-4 text-small text-soft">

@@ -1,4 +1,4 @@
-import type { Prisma } from '@hookflow/database';
+import type { DeliveryStatus, Prisma } from '@hookflow/database';
 import {
   ConflictException,
   Injectable,
@@ -131,7 +131,14 @@ export class ReplaysService {
       select: publicFields,
       ...rest,
     });
-    return toPage(rows, page.limit);
+    const counts = await this.countsOf(
+      projectId,
+      rows.map(({ id }) => id),
+    );
+    return toPage(
+      rows.map((row) => ({ ...row, deliveries: counts.get(row.id) ?? {} })),
+      page.limit,
+    );
   }
 
   async get(projectId: string, id: string) {
@@ -140,14 +147,24 @@ export class ReplaysService {
       select: publicFields,
     });
     if (!replay) throw new NotFoundException();
+    const counts = await this.countsOf(projectId, [id]);
+    return { ...replay, deliveries: counts.get(id) ?? {} };
+  }
+
+  /** How many deliveries of each replay are in each status. */
+  private async countsOf(projectId: string, ids: string[]) {
     const counts = await this.prisma.eventDelivery.groupBy({
-      by: ['status'],
-      where: { projectId, replayRequestId: id },
+      by: ['replayRequestId', 'status'],
+      where: { projectId, replayRequestId: { in: ids } },
       _count: true,
     });
-    const deliveries = Object.fromEntries(
-      counts.map(({ status, _count }) => [status, _count]),
-    );
-    return { ...replay, deliveries };
+    const byReplay = new Map<string, Partial<Record<DeliveryStatus, number>>>();
+    for (const { replayRequestId, status, _count } of counts) {
+      byReplay.set(replayRequestId!, {
+        ...byReplay.get(replayRequestId!),
+        [status]: _count,
+      });
+    }
+    return byReplay;
   }
 }

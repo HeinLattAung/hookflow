@@ -17,14 +17,20 @@ import { fullTime, relativeTime } from '@/lib/format';
 const BUTTONS = {
   /** One for each screen. */
   primary:
-    'border border-transparent bg-action text-on-action hover:opacity-90',
-  secondary: 'border border-control hover:bg-tint',
+    'min-h-12 border-transparent bg-action text-on-action hover:opacity-90',
+  secondary: 'min-h-11 border-edge bg-ground text-ink hover:bg-tint',
   /** Only to confirm something that cannot be undone. */
-  danger: 'border border-transparent bg-red text-on-action hover:opacity-90',
+  danger: 'min-h-12 border-transparent bg-red text-on-mark hover:opacity-90',
+};
+
+const SPINNERS = {
+  primary: 'text-on-action',
+  secondary: 'text-ink',
+  danger: 'text-on-mark',
 };
 
 const BUTTON =
-  'presses relative inline-flex min-h-9 items-center justify-center gap-2 rounded-control px-3.5 py-1.5 text-small font-medium whitespace-nowrap disabled:cursor-not-allowed pointer-coarse:min-h-11 [&_svg]:size-4.5 [&_svg]:shrink-0';
+  'presses relative inline-flex items-center justify-center gap-2 rounded-control border-[2.5px] px-4 py-1.5 text-body font-semibold whitespace-nowrap disabled:cursor-not-allowed [&_svg]:size-4.5 [&_svg]:shrink-0';
 
 /** Looks like a button, but leads to a page. */
 export const ButtonLink = ({
@@ -66,27 +72,12 @@ export function Button({
       </span>
       {busy && (
         <span
-          className={`appears absolute inset-0 grid place-items-center ${kind === 'secondary' ? 'text-ink' : 'text-on-action'}`}
+          className={`appears absolute inset-0 grid place-items-center ${SPINNERS[kind]}`}
         >
           <LoaderCircle className="animate-spin" aria-hidden />
         </span>
       )}
     </button>
-  );
-}
-
-export function Heading({
-  title,
-  children,
-}: {
-  title: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-title-phone font-semibold sm:text-title">{title}</h1>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
-    </div>
   );
 }
 
@@ -114,7 +105,7 @@ export function Code({ children }: { children: ReactNode }) {
     <pre
       ref={measure}
       {...(scrolls && { tabIndex: 0, role: 'group', 'aria-label': 'Data' })}
-      className="max-h-[36rem] overflow-auto rounded-code bg-tint p-4 [overflow-wrap:anywhere] whitespace-pre-wrap"
+      className="max-h-[36rem] overflow-auto coded rounded-control p-4 [overflow-wrap:anywhere] whitespace-pre-wrap"
     >
       <code className="block">{children}</code>
     </pre>
@@ -148,9 +139,9 @@ export function Notice({ error }: { error: Error | null }) {
   return (
     <p
       role="alert"
-      className="enters flex gap-2.5 rounded-code bg-red-tint px-3 py-2.5 text-small text-red"
+      className="enters flex gap-2.5 rounded-control border-[2.5px] border-red bg-ground px-3.5 py-2.5 font-semibold text-bad in-[.framed]:bg-transparent"
     >
-      <CircleAlert className="size-4.5 shrink-0" aria-hidden />
+      <CircleAlert className="mt-0.75 size-4.5 shrink-0" aria-hidden />
       <span className="min-w-0 break-words">{error.message}</span>
     </p>
   );
@@ -168,7 +159,7 @@ export function Empty({
 }) {
   return (
     <div className="border-y border-line px-3 py-10">
-      <p className="font-medium">{title}</p>
+      <p className="font-semibold">{title}</p>
       <div className="mt-1 max-w-prose text-soft">{children}</div>
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -183,11 +174,11 @@ export function Loading({ rows = 5 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, index) => (
         <div
           key={index}
-          className="flex h-11 items-center gap-8 border-t px-3 border-line"
+          className="flex h-12 items-center gap-8 border-t px-3 border-line"
         >
-          <span className="h-3 w-1/4 rounded-code bg-line" />
-          <span className="h-3 w-1/6 rounded-code bg-tint" />
-          <span className="ml-auto h-3 w-20 rounded-code bg-tint" />
+          <span className="h-3 w-1/4 rounded-small bg-line" />
+          <span className="h-3 w-1/6 rounded-small bg-tint" />
+          <span className="ml-auto h-3 w-20 rounded-small bg-tint" />
         </div>
       ))}
     </div>

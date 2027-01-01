@@ -190,6 +190,49 @@ describe('analytics (e2e)', () => {
     expect(await read()).toMatchObject({
       openFailures: [{ endpointId: first, count: 1 }],
     });
+    // The menu asks for this alone.
+    const { body } = await owner
+      .call('get', `/v1/projects/${projectId}/analytics/open-failures`)
+      .expect(200);
+    expect(body).toEqual([{ endpointId: first, count: 1 }]);
+    const stranger = await TestUser.register(app);
+    await stranger
+      .call('get', `/v1/projects/${projectId}/analytics/open-failures`)
+      .expect(404);
+  });
+
+  it('compresses long lists too', async () => {
+    await add(await createEndpoint(), 'dead', 1);
+    for (const list of ['events', 'deliveries']) {
+      const { headers, body } = await owner
+        .call('get', `/v1/projects/${projectId}/${list}`)
+        .set('Accept-Encoding', 'gzip')
+        .expect(200);
+      expect(headers['content-encoding']).toBe('gzip');
+      expect(body).toMatchObject({ data: [{ eventType: 'x' }] });
+    }
+  });
+
+  it('is compressed only for who understands it', async () => {
+    const path = `/v1/projects/${projectId}/analytics`;
+    const zipped = await owner
+      .call('get', path)
+      .set('Accept-Encoding', 'gzip')
+      .expect(200);
+    expect(zipped.headers).toMatchObject({
+      'content-encoding': 'gzip',
+      'content-type': expect.stringContaining('application/json'),
+      vary: expect.stringContaining('Accept-Encoding'),
+    });
+    const plain = await owner
+      .call('get', path)
+      .set('Accept-Encoding', 'identity')
+      .expect(200);
+    expect(plain.headers['content-encoding']).toBeUndefined();
+    expect(zipped.body).toMatchObject({
+      events: 0,
+      buckets: plain.body.buckets,
+    });
   });
 
   it('lists each event with the results of its deliveries', async () => {

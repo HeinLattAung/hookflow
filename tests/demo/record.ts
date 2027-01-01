@@ -1,5 +1,6 @@
 // Records the demo in docs/media: pnpm demo:record. Needs ffmpeg.
-// Everything in it really happens, except the day of invented history.
+// Everything in it really happens, except the day of invented history and the
+// sample on the first page.
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { HookFlow } from '@hookflow/sdk';
@@ -46,8 +47,11 @@ try {
     endpoints.map(({ id }) => id),
   );
   // So that only the failure of the demo needs attention.
-  await call('POST', `${projectPath}/replays`, user.token, {});
-  await sleep(3000);
+  const clean = async () => {
+    await call('POST', `${projectPath}/replays`, user.token, {});
+    await sleep(3000);
+  };
+  await clean();
   const hookflow = new HookFlow({ apiKey: project.key, baseUrl: API_URL });
 
   const signedIn = async (options = {}) => {
@@ -74,6 +78,14 @@ try {
     await sleep(1500);
     await tab.screenshot({ path: resolve(media, `${name}.png`) });
   };
+  // The overview is shown while a shop is closed.
+  receiver.answer = (response) =>
+    response.writeHead(404).end('Cannot POST /webhooks/warehouse');
+  await hookflow.sendEvent({
+    eventType: 'order.created',
+    data: { orderId: 'ord_2040', total: 35 },
+  });
+  await sleep(3000);
   for (const colorScheme of ['light', 'dark'] as const) {
     const tab = await signedIn({ colorScheme, deviceScaleFactor: 2 });
     await save(tab, `overview-${colorScheme}`);
@@ -90,8 +102,19 @@ try {
     }
     await tab.context().close();
   }
+  receiver.answer = (response) => response.end('ok');
+  await clean();
 
   const page = await signedIn({ colorScheme: 'light' });
+  await page.goto(DASHBOARD_URL);
+  await page.waitForLoadState('networkidle');
+  // So that the whole street and the button below it fit into the picture.
+  await page.evaluate(() => {
+    document.body.style.zoom = '0.72';
+    // Its height follows the window, which the zoom does not change.
+    const street = document.querySelector<SVGElement>('svg:has(.flies)')!;
+    street.style.height = `${innerWidth / 0.72 / 3}px`;
+  });
   const video = await startRecorder(page, frames);
   const openNewest = () =>
     video.click(
@@ -106,8 +129,19 @@ try {
     'Delivers webhooks, and loses none when something breaks.\nThis is the real app, with one day of invented history.',
     4000,
   );
+  // The sample on the first page explains the idea. After it, all is real.
+  await video.say('First the idea. Every receiver is a shop on a street.');
+  await video.click(page.getByRole('button', { name: 'Close Night Shop' }));
+  await video.say('This one is closed, so nobody takes the webhook.', 3400);
+  await video.say('HookFlow waits, and knocks again.', 2200);
+  await video.click(page.getByRole('button', { name: 'Open Night Shop' }));
+  await page.getByText('Delivered at attempt').waitFor();
+  await video.say('Open again, and the webhook is delivered.', 2600);
+
+  await page.goto(`${DASHBOARD_URL}/projects/${project.projectId}`);
+  await page.getByText('Typical response').first().waitFor();
   await video.say(
-    'A shop sends events. HookFlow signs them and delivers them.',
+    'Now the real app. A shop sends events. HookFlow signs them and delivers them.',
   );
 
   receiver.answer = (response) =>
@@ -124,7 +158,7 @@ try {
   await video.say('The dashboard shows that someone must act.', 2200);
   await video.click(failures);
   await openNewest();
-  await page.getByText('Refused with 404').waitFor();
+  await page.getByText('Refused with 404').first().waitFor();
   await video.say('Every attempt is recorded, with the answer that came back.');
 
   receiver.answer = (response) => response.end('ok');
@@ -158,7 +192,7 @@ try {
     .waitFor();
   await openNewest();
   await page
-    .getByRole('heading', { level: 2, name: /is on its way to/ })
+    .getByRole('heading', { level: 2, name: /^On its way to/ })
     .waitFor();
   await video.say(
     'kill -9. The webhook was sent, but nobody is left to save the answer.',
@@ -170,6 +204,7 @@ try {
   video.setSpeed(20);
   await page
     .getByText('HookFlow was interrupted')
+    .first()
     .waitFor({ timeout: 120_000 });
   video.setSpeed(1);
   await video.say('Found. The result is unknown, so HookFlow sends it again.');

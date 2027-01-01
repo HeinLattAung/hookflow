@@ -39,14 +39,14 @@ export function Segments({
         <Toggle
           key={option}
           value={`=${option}`}
-          className="presses relative min-h-9 rounded-control border border-transparent px-3 text-small whitespace-nowrap hover:bg-tint data-pressed:font-medium pointer-coarse:min-h-11"
+          className="presses relative min-h-11 rounded-control px-3.5 whitespace-nowrap hover:bg-tint font-semibold text-soft data-pressed:text-ink"
         >
           {text}
           {option === value && (
             <span
               ref={edge}
               aria-hidden
-              className="absolute -inset-px rounded-control border border-control"
+              className="edged absolute inset-0 rounded-control"
             />
           )}
         </Toggle>

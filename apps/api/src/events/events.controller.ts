@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Res,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -18,6 +19,7 @@ import {
   CurrentApiKey,
   RequireRole,
 } from '../auth/request-context.js';
+import { Compress } from '../common/compress.js';
 import {
   type ListEventsInput,
   listEventsSchema,
@@ -59,6 +61,7 @@ export class EventsController {
   }
 
   @RequireRole('viewer')
+  @UseInterceptors(Compress)
   @Get('projects/:projectId/events')
   list(
     @Param('projectId') projectId: string,

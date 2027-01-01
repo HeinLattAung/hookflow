@@ -1,21 +1,16 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
+import { BandButton } from '@/components/band';
 import { statusText } from '@/components/delivery-status';
-import { ReplayFailures } from '@/components/replay-failures';
+import { Pigeon } from '@/components/drawings';
+import { Letters } from '@/components/page-drawings';
+import { Lead, PageTop } from '@/components/page-top';
+import { ReplayForm } from '@/components/replay-failures';
 import { Fetching } from '@/components/states';
-import {
-  Button,
-  Empty,
-  Heading,
-  LoadMore,
-  Notice,
-  Panel,
-  Time,
-} from '@/components/ui';
-import { api } from '@/lib/api';
+import { Empty, LoadMore, Panel, Time } from '@/components/ui';
+import { WithUrl } from '@/components/url';
 import type { DeliveryStatus, Replay } from '@/lib/types';
 import { usePages } from '@/lib/use-pages';
 import { useEndpoints, useProject } from '@/lib/use-project';
@@ -28,111 +23,133 @@ const STATUS: Record<Replay['status'], string> = {
 };
 
 export function Replays() {
-  const { projectId, path } = useProject();
+  const { projectId, path, can } = useProject();
+  const [isAdding, setIsAdding] = useState(false);
   const { query: replays, rows } = usePages<Replay>(
     [projectId, 'replays'],
     `${path}/replays`,
   );
   return (
     <>
-      <Heading title="Replays">
-        <ReplayFailures />
-      </Heading>
+      <PageTop
+        title="Replays"
+        action={
+          can('developer') && (
+            <BandButton isOpen={isAdding} onOpen={() => setIsAdding(true)}>
+              Send failures again
+            </BandButton>
+          )
+        }
+        drawing={
+          <div className="flex items-end gap-6 max-sm:hidden">
+            <Letters />
+            <Pigeon />
+          </div>
+        }
+      >
+        <Lead>
+          When a receiver was down for long, send everything it missed once it
+          works again.
+        </Lead>
+      </PageTop>
+      {isAdding && <ReplayForm inBand onClose={() => setIsAdding(false)} />}
       <Fetching query={replays} />
       {rows && (
-        <Panel>
-          {rows.length === 0 ? (
-            <Empty title="No replays yet">
-              When a receiver was down for long, replay its failed deliveries
-              here once it works again.
-            </Empty>
-          ) : (
-            <ul className="divide-y divide-line border-y border-line">
-              {rows.map((replay, index) => (
-                <ReplayItem
-                  key={replay.id}
-                  replay={replay}
-                  initiallyOpen={index === 0}
-                />
-              ))}
-            </ul>
-          )}
-          <LoadMore query={replays} />
-        </Panel>
+        <div className="max-w-5xl">
+          <Panel>
+            {rows.length === 0 ? (
+              <Empty title="No replays yet">
+                Every time you send a delivery again, it is listed here with its
+                result.
+              </Empty>
+            ) : (
+              <ul className="divide-y divide-line border-y border-line">
+                {rows.map((replay) => (
+                  <ReplayItem key={replay.id} replay={replay} />
+                ))}
+              </ul>
+            )}
+            <LoadMore query={replays} />
+          </Panel>
+        </div>
       )}
     </>
   );
 }
 
-function ReplayItem({
-  replay,
-  initiallyOpen,
-}: {
-  replay: Replay;
-  initiallyOpen: boolean;
-}) {
-  const { projectId, path } = useProject();
+/** What needs attention first, as in the words of an event. */
+const PARTS: [status: DeliveryStatus, color: string][] = [
+  ['dead', 'bg-red'],
+  ['processing', 'bg-amber'],
+  ['pending', 'bg-amber'],
+  ['canceled', 'bg-soft'],
+  ['succeeded', 'bg-green'],
+];
+
+function ReplayItem({ replay }: { replay: Replay }) {
+  const { projectId } = useProject();
   const { urlOf } = useEndpoints();
-  const [open, setOpen] = useState(initiallyOpen);
-  const detail = useQuery({
-    queryKey: [projectId, 'replays', replay.id],
-    queryFn: () => api<Replay>(`${path}/replays/${replay.id}`),
-    enabled: open,
-    refetchInterval: ({ state }) => {
-      const data = state.data;
-      const done =
-        data &&
-        ['completed', 'failed'].includes(data.status) &&
-        !data.deliveries?.pending &&
-        !data.deliveries?.processing;
-      return done ? false : 2000;
-    },
-  });
-  const { deliveryId, endpointId, eventType } = replay.filter;
-  const results = Object.entries(detail.data?.deliveries ?? {}) as [
-    DeliveryStatus,
-    number,
-  ][];
+  const { filter, status, deliveries, createdAt } = replay;
+  const { deliveryId, endpointId, eventType } = filter;
+  const results = PARTS.map(([status, color]) => ({
+    status,
+    color,
+    count: deliveries[status] ?? 0,
+  })).filter(({ count }) => count > 0);
   return (
-    <li className="px-3 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p className="min-w-0 break-words">
+    <li className="px-3 py-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 className="min-w-0 font-semibold break-words">
           {deliveryId ? (
             <Link
               href={`/projects/${projectId}/deliveries/${deliveryId}`}
-              className="tap font-medium underline"
+              className="tap underline"
             >
               One delivery
             </Link>
           ) : (
-            <span className="font-medium">
+            <>
               Failures of {eventType ?? 'all events'} to{' '}
-              {endpointId ? urlOf(endpointId) : 'all endpoints'}
-            </span>
+              <WithUrl
+                text={endpointId ? urlOf(endpointId) : 'all endpoints'}
+              />
+            </>
           )}
-          <span className="ml-3 text-small text-soft">
-            <Time value={replay.createdAt} />
-          </span>
-        </p>
-        <Button aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Hide result' : 'Show result'}
-        </Button>
+        </h2>
+        <span className="text-small text-soft">
+          <Time value={createdAt} />
+        </span>
       </div>
-      {open && detail.error && <Notice error={detail.error} />}
-      {open && detail.data && (
-        <p className="mt-1 text-small text-soft">
-          {STATUS[detail.data.status]}
-          {': '}
-          {results.length > 0
-            ? results
-                .map(
-                  ([status, count]) =>
-                    `${count.toLocaleString('en')} ${statusText(status).toLowerCase()}`,
-                )
-                .join(', ')
-            : 'nothing to replay so far'}
-        </p>
+      {results.length > 0 && (
+        <div aria-hidden data-marks className="mt-3 flex h-3.5 gap-0.75">
+          {results.map(({ status, color, count }) => (
+            <span
+              key={status}
+              className={`min-w-1.5 rounded-mark ${color}`}
+              style={{ flex: `${count} 0 0` }}
+            />
+          ))}
+        </div>
       )}
+      <p className="mt-2 text-small text-soft">
+        {STATUS[status]}
+        {': '}
+        {results.length > 0
+          ? results.map(({ status, count }, index) => (
+              <span key={status}>
+                {index > 0 && ', '}
+                <span
+                  className={status === 'dead' ? 'font-semibold text-bad' : ''}
+                >
+                  {count.toLocaleString('en')}{' '}
+                  {statusText(status).toLowerCase()}
+                </span>
+              </span>
+            ))
+          : status === 'completed'
+            ? 'there was nothing to send again'
+            : 'nothing to send again so far'}
+      </p>
     </li>
   );
 }

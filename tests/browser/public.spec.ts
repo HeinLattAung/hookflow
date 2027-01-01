@@ -1,33 +1,46 @@
 import { createHmac } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { expectCheap, watchMotion } from './motion.ts';
+import { expectCheap, type Move, watchMotion } from './motion.ts';
 
 const overflow = (page: Page) =>
   page.evaluate('document.documentElement.scrollWidth - innerWidth');
 
-test('a visitor breaks and repairs a delivery', async ({ page }) => {
+test('a visitor closes and opens a shop', async ({ page }) => {
   await page.goto('/');
   const picture = page.getByRole('region', { name: /fails and recovers/ });
   const attempts = picture.getByRole('button', { name: /^Attempt/ });
   await expect(attempts).toHaveCount(4);
 
-  await picture.getByRole('button', { name: 'Break the receiver' }).click();
-  await expect(picture.getByText('HookFlow keeps trying')).toBeVisible();
-  await expect(attempts).toHaveCount(2);
-  await picture.getByRole('button', { name: 'Repair the receiver' }).click();
-  await expect(
-    picture.getByText('order.created arrived at attempt'),
-  ).toBeVisible();
+  const pigeon = page.locator('.flies');
+  const shutter = page.locator('.shutter').nth(2);
+  await expect(shutter).toHaveAttribute('data-up');
+  const place = () => pigeon.evaluate((bird) => bird.style.translate);
+  const home = await place();
 
-  // Without a repair it gives up, and can be sent again.
-  await picture.getByRole('button', { name: 'Break the receiver' }).click();
-  await expect(picture.getByText('stopped after 5 attempts')).toBeVisible({
+  await picture.getByRole('button', { name: 'Close Night Shop' }).click();
+  await expect(shutter).not.toHaveAttribute('data-up');
+  await expect.poll(place).not.toBe(home);
+  await expect(picture.getByText(/Nobody answered.*5 seconds/)).toBeVisible();
+  await expect(attempts).toHaveCount(2);
+  const button = picture.getByRole('button', { name: 'Open Night Shop' });
+  await button.click();
+  await expect(shutter).toHaveAttribute('data-up');
+  await expect(picture.getByText('next knock will work')).toBeVisible();
+  await expect(picture.getByText('Delivered at attempt')).toBeVisible();
+  // The same button all the time, so the keyboard does not lose its place.
+  const close = picture.getByRole('button', { name: 'Close Night Shop' });
+  await expect(close).toBeFocused();
+  await expect.poll(place).toBe(home);
+
+  // If the shop stays closed it gives up, and can be sent again.
+  await close.click();
+  await expect(picture.getByText('After 5 attempts')).toBeVisible({
     timeout: 20_000,
   });
   await attempts.first().click();
   await expect(picture.getByText('Attempt 1: Refused with 503')).toBeVisible();
-  await picture.getByRole('button', { name: 'Repair and send again' }).click();
+  await picture.getByRole('button', { name: 'Open it and send again' }).click();
   await expect(picture.getByText('at the first attempt')).toBeVisible();
 });
 
@@ -94,11 +107,19 @@ test.describe('the route on the first page', () => {
       await page.waitForTimeout(200);
     }
     expect(await take()).toEqual([]);
-    await page.getByRole('button', { name: 'Break the receiver' }).click();
+    await page.getByRole('button', { name: 'Close Night Shop' }).click();
     await page.getByRole('button', { name: /^Attempt 2/ }).waitFor();
     await page.waitForTimeout(300);
     const moved = await take();
-    expectCheap(moved, 'breaking the receiver');
+    // Only the courier may take longer.
+    const isFlight = ({ tag, ms }: Move) => tag === 'g' && ms > 300;
+    expectCheap(
+      moved.filter((move) => !isFlight(move)),
+      'closing the shop',
+    );
+    expect(moved.filter(isFlight)).toEqual([
+      { tag: 'g', properties: ['translate', 'translate'], ms: 600 },
+    ]);
     // The stops that were there make room.
     expect(moved).toContainEqual(expect.objectContaining({ tag: 'li' }));
   });
@@ -107,9 +128,9 @@ test.describe('the route on the first page', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const take = await watchMotion(page);
     await page.goto('/', { waitUntil: 'commit' });
-    await page.getByText('Break the receiver').waitFor();
+    await page.getByText('Close Night Shop').waitFor();
     expect(await isWhole(page)).toBe(true);
-    await page.getByRole('button', { name: 'Break the receiver' }).click();
+    await page.getByRole('button', { name: 'Close Night Shop' }).click();
     await page.getByRole('button', { name: /^Attempt 2/ }).waitFor();
     expect(await take()).toEqual([]);
   });

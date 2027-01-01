@@ -17,8 +17,8 @@ const at = (seconds: number) => new Date(seconds * 1000).toISOString();
 export default function Page() {
   return (
     <NothingPicked title="Pick a delivery to see what happened">
-      <div>
-        <p className="mb-2 font-medium">How to read a route</p>
+      <div className="max-w-prose">
+        <p className="mb-3 headline text-section">How to read a route</p>
         <ul className="divide-y divide-line border-y border-line">
           {ROUTES.map(([status, seconds, text]) => (
             <li key={text} className="flex items-center gap-5 py-2.5">

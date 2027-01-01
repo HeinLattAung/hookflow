@@ -1,6 +1,11 @@
 import { HookFlow } from '@hookflow/sdk';
 import type { Page } from '@playwright/test';
-import { createOrganization, createProject, register } from '../account.ts';
+import {
+  call,
+  createOrganization,
+  createProject,
+  register,
+} from '../account.ts';
 import { API_URL } from '../stack.ts';
 import { expect, signIn, test } from './fixtures.ts';
 
@@ -42,6 +47,78 @@ test('an endpoint shows whether it works', async ({ page, receiver }) => {
     .click();
   await expect.poll(() => receiver.received.length).toBe(2);
   await expect(page.getByText('1 delivery needs you')).toBeHidden();
+
+  // The result of the replay, without asking for it.
+  await page.getByRole('link', { name: 'Replays', exact: true }).click();
+  await expect(page.getByText('All queued: 1 delivered')).toBeVisible();
+});
+
+// Both change the whole page below the form, which still has to show the secret.
+test('the first and the ninth endpoint show their secret', async ({ page }) => {
+  const { projectId } = await open(page, '/endpoints');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('listitem')).toHaveCount(1);
+  const path = `/v1/projects/${projectId}/endpoints`;
+  const [only] = await call<{ id: string }[]>('GET', path, user.token);
+  await call('DELETE', `${path}/${only!.id}`, user.token);
+  const add = async (url: string) => {
+    await page.goto(`/projects/${projectId}/endpoints`);
+    await main.getByRole('button', { name: 'Add endpoint' }).click();
+    const form = page.getByRole('region', { name: 'Add endpoint' });
+    await form.getByLabel('URL').fill(url);
+    await form.getByRole('button', { name: 'Add endpoint' }).click();
+    await expect(page.getByRole('alertdialog')).toContainText('whsec_');
+  };
+  await add('https://first.example/hooks');
+  for (let n = 2; n <= 8; n++) {
+    await call('POST', path, user.token, {
+      url: `https://shop-${n}.example/hooks`,
+      subscribedEvents: ['*'],
+    });
+  }
+  await add('https://ninth.example/hooks');
+  // Behind the dialog, so not by its role.
+  await expect(page.locator('main')).toContainText('9 endpoints');
+});
+
+test('endpoints are shops, and a long list starts with problems', async ({
+  page,
+  receiver,
+}) => {
+  receiver.answer = (response) => response.writeHead(404).end();
+  const { projectId, hookflow } = await open(page, '/endpoints');
+  const shops = page.getByRole('main').getByRole('listitem');
+  await expect(shops).toHaveCount(1);
+  await page.getByRole('button', { name: 'Add endpoint' }).click();
+  const form = page.getByRole('region', { name: 'Add endpoint' });
+  await form.getByLabel('URL').fill('https://night-owl.example/hooks');
+  await expect(form.getByText('Night Owl')).toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(form).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: 'Add endpoint' }),
+  ).toBeFocused();
+
+  // It gets all events, and would fail too.
+  const path = `/v1/projects/${projectId}/endpoints`;
+  const [first] = await call<{ id: string }[]>('GET', path, user.token);
+  await call('PATCH', `${path}/${first!.id}`, user.token, { enabled: false });
+  // The ninth is one too many for the street, and the only one with a failure.
+  for (const url of [
+    ...Array.from({ length: 7 }, (_, n) => `https://example.com/${n}`),
+    receiver.url,
+  ]) {
+    await call('POST', path, user.token, {
+      url,
+      subscribedEvents: [url === receiver.url ? 'order.failed' : 'other'],
+    });
+  }
+  await hookflow.sendEvent({ eventType: 'order.failed', data: {} });
+  await page.reload();
+  await expect(page.getByText('9 endpoints.')).toBeVisible();
+  await expect(shops).toHaveCount(9);
+  await expect(shops.first()).toContainText(receiver.url);
+  await expect(shops.first()).toContainText('1 needs you');
 });
 
 test('an endpoint is edited, disabled, enabled and deleted', async ({
@@ -105,7 +182,7 @@ test('a new secret is not lost by accident', async ({ page, context }) => {
 test('an API key can end on its own, or be revoked', async ({ page }) => {
   const { hookflow } = await open(page, '/api-keys');
   await page.getByRole('button', { name: 'Create API key' }).click();
-  const form = page.getByRole('dialog');
+  const form = page.getByRole('region', { name: 'Create API key' });
   await form.getByLabel('Name').fill('Laptop');
   await form.getByRole('combobox', { name: 'Expires' }).click();
   await page.getByRole('option', { name: 'In 30 days' }).click();

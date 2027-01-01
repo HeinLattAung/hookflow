@@ -9,8 +9,8 @@ import { Actions, BACKDROP } from './overlays';
 import { Button, CopyButton, Notice } from './ui';
 
 const POPUP =
-  'floats pops fixed top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 scroll-pb-20 overflow-y-auto overscroll-contain rounded-dialog p-6 has-data-actions:pb-0 outline-none';
-const TITLE = 'mb-4 text-section font-semibold';
+  'floats pops fixed top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 scroll-pb-20 overflow-y-auto overscroll-contain rounded-control p-6 has-data-actions:pb-0 outline-none';
+const TITLE = 'mb-4 headline text-section';
 
 /** Mount it to open it. Escape, a click outside and finishing call onClose. */
 export function Dialog({
@@ -126,7 +126,7 @@ export function SecretDialog({
               {children}
             </AlertDialog.Description>
             <code
-              className="block rounded-code bg-tint p-4 break-all"
+              className="coded block rounded-control p-4 break-all"
               // Selected and copied by hand is as good as the button.
               onCopy={() => setIsCopied(true)}
             >
@@ -134,7 +134,7 @@ export function SecretDialog({
             </code>
             <p
               role="status"
-              className={`flex gap-2.5 font-medium ${isWarning ? 'text-red' : ''}`}
+              className={`flex gap-2.5 font-semibold ${isWarning ? 'text-bad' : ''}`}
             >
               <KeyRound className="mt-0.5 size-4.5 shrink-0" aria-hidden />
               {isWarning

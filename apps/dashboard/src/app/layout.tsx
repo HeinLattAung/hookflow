@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import {
   Noto_Sans_Myanmar,
   Radio_Canada,
+  Radio_Canada_Big,
   Spline_Sans_Mono,
 } from 'next/font/google';
 import { headers } from 'next/headers';
@@ -12,10 +13,16 @@ const sans = Radio_Canada({
   variable: '--font-radio-canada',
   subsets: ['latin'],
 });
+const big = Radio_Canada_Big({
+  variable: '--font-radio-canada-big',
+  subsets: ['latin'],
+  weight: '700',
+});
 // Many pages show no code, and it would delay their scripts.
 const mono = Spline_Sans_Mono({
   variable: '--font-spline',
   subsets: ['latin'],
+  weight: '400',
   preload: false,
 });
 // For Burmese names. The browser loads it only when a page has such letters.
@@ -36,8 +43,8 @@ export const viewport: Viewport = {
   // buttons of a dialog. Safari does not know this yet.
   interactiveWidget: 'resizes-content',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#1a2450' },
-    { media: '(prefers-color-scheme: dark)', color: '#0c1020' },
+    { media: '(prefers-color-scheme: light)', color: '#2a3f9f' },
+    { media: '(prefers-color-scheme: dark)', color: '#1a2766' },
   ],
 };
 
@@ -48,7 +55,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${mono.variable} ${myanmar.variable} antialiased`}
+      className={`${sans.variable} ${big.variable} ${mono.variable} ${myanmar.variable} antialiased`}
     >
       <body>
         {/* Its own layer, so menus and dialogs are always above it. */}

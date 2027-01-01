@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  closuresOf,
+  doorOf,
   healthOf,
+  lastFailureOf,
   linesOf,
   onlyEndpoint,
-  outagesOf,
   summarize,
+  titleOf,
 } from './timetable';
 import type { Analytics, Counts, DeliveryStatus } from './types';
 
@@ -43,19 +46,102 @@ describe('linesOf', () => {
   });
 });
 
-describe('outagesOf', () => {
-  it('joins failures of several deliveries, without the one that arrived', () => {
+describe('a closed door', () => {
+  const NONE = { succeeded: 0, late: 0, unfinished: 0, dead: 0, canceled: 0 };
+  const hour = { since: at(0), bucketSeconds: 60 };
+  /** With a delivery that arrived at once in each of these minutes. */
+  const lane = (
+    minutes: number[],
+    routes: ReturnType<typeof route>[] | null,
+  ) => ({
+    endpointId: 'e',
+    buckets: minutes.map((index) => ({ ...NONE, index, succeeded: 1 })),
+    routes,
+  });
+  const analytics = (one: ReturnType<typeof lane>, failures = 0) =>
+    ({
+      ...hour,
+      endpoints: [one],
+      openFailures: failures ? [{ endpointId: 'e', count: failures }] : [],
+    }) as unknown as Analytics;
+
+  it('lasts from the first failure to the next success', () => {
     const routes = [
       route('a', 'dead', [100, 300]),
       route('b', 'succeeded', [200, 400, 650]),
+      route('c', 'pending', [900, 1000], 1200),
     ];
-    expect(outagesOf(routes)).toEqual([{ start: 100_000, end: 400_000 }]);
+    expect(closuresOf(lane([0, 11], routes), hour)).toEqual([
+      { start: 100_000, end: 650_000 },
+      { start: 900_000, end: null },
+    ]);
   });
 
-  it('does not call one unlucky delivery an outage', () => {
-    expect(outagesOf([route('a', 'dead', [0, 10, 40])])).toEqual([]);
-    const far = [route('a', 'dead', [0]), route('b', 'dead', [900])];
-    expect(outagesOf(far)).toEqual([]);
+  it('is not one unlucky delivery', () => {
+    const short = [route('a', 'succeeded', [0, 6, 42])];
+    expect(closuresOf(lane([], short), hour)).toEqual([]);
+    // Others arrived between its attempts.
+    const alone = [route('a', 'dead', [0, 70, 140])];
+    expect(closuresOf(lane([0, 1, 2], alone), hour)).toEqual([]);
+  });
+
+  it('is found in the counts if there are too many routes', () => {
+    const busy = lane([0, 9], null);
+    busy.buckets.push(
+      ...[3, 5].map((index) => ({ ...NONE, index, dead: 400 })),
+    );
+    expect(closuresOf(busy, hour)).toEqual([{ start: 210_000, end: 570_000 }]);
+  });
+
+  it('is known from the newest attempt', () => {
+    const down = lane([1], [route('a', 'pending', [300, 400], 900)]);
+    expect(doorOf(analytics(down), 'e')).toEqual({
+      isClosed: true,
+      since: 300_000,
+    });
+    // Refused once and not tried again.
+    const refused = lane([1], [route('a', 'dead', [300])]);
+    expect(doorOf(analytics(refused, 1), 'e').isClosed).toBe(true);
+    expect(doorOf(analytics(refused), 'e').isClosed).toBe(false);
+    const again = lane([1, 8], [route('a', 'dead', [300])]);
+    expect(doorOf(analytics(again, 1), 'e').isClosed).toBe(false);
+    expect(doorOf(analytics(down, 1), 'other').isClosed).toBe(false);
+  });
+
+  it('is not an old failure and a new one that is tried again', () => {
+    const fresh = [
+      route('a', 'dead', [100]),
+      route('b', 'pending', [3000], 3005),
+    ];
+    const calm = lane([40, 45], fresh);
+    expect(doorOf(analytics(calm, 1), 'e').isClosed).toBe(false);
+  });
+
+  it('is not one of many deliveries each minute', () => {
+    const busy = lane([], null);
+    busy.buckets.push(
+      ...[1, 2, 3, 4].map((index) => ({
+        ...NONE,
+        index,
+        succeeded: 999,
+        dead: index % 2,
+        unfinished: 1,
+      })),
+    );
+    expect(closuresOf(busy, hour)).toEqual([]);
+    expect(doorOf(analytics(busy, 1), 'e').isClosed).toBe(false);
+    busy.buckets.push({ ...NONE, index: 5, dead: 3 });
+    expect(doorOf(analytics(busy, 1), 'e').isClosed).toBe(true);
+  });
+
+  it('names the delivery that failed last', () => {
+    const routes = [
+      route('a', 'dead', [100, 700]),
+      route('b', 'pending', [200, 300], 900),
+      route('c', 'succeeded', [750, 800]),
+    ];
+    expect(lastFailureOf(analytics(lane([], routes)), 'e')?.id).toBe('a');
+    expect(lastFailureOf(analytics(lane([], null)), 'e')).toBeUndefined();
   });
 });
 
@@ -64,6 +150,7 @@ describe('summarize', () => {
     counts: Partial<Counts>,
     openFailures: Analytics['openFailures'] = [],
     events = 1,
+    closed: string[] = [],
   ) => {
     const deliveries = {
       succeeded: 0,
@@ -74,14 +161,16 @@ describe('summarize', () => {
       ...counts,
     };
     const analytics = { deliveries, openFailures, events } as Analytics;
-    return summarize(analytics, '24 hours', (id) => `${id}.test`);
+    const summary = summarize(analytics, '24 hours');
+    const title = titleOf(summary, closed, (id) => `Shop ${id}`);
+    return { ...summary, title };
   };
 
   it('says what needs someone, and where', () => {
     const one = read({ succeeded: 9, dead: 1 }, [
       { endpointId: 'a', count: 1 },
     ]);
-    expect(one.title).toBe('1 delivery did not reach a.test');
+    expect(one.title).toBe('Shop a missed 1 delivery');
     expect(one.text).toBe('In the last 24 hours, 9 of 10 deliveries arrived.');
     expect(one.endpointId).toBe('a');
     // The chart shows more failures than the title, so the text says why.
@@ -96,8 +185,18 @@ describe('summarize', () => {
     expect(two.title).toBe('3 deliveries did not arrive');
     expect(two.endpointId).toBeUndefined();
     const many = read({}, [{ endpointId: 'a', count: 1000 }]);
-    expect(many.title).toBe('1,000 or more deliveries did not reach a.test');
+    expect(many.title).toBe('Shop a missed 1,000+ deliveries');
     expect(many.failuresText).toBe('1,000+');
+  });
+
+  it('first names the shops that are closed', () => {
+    const failures = [{ endpointId: 'a', count: 2 }];
+    expect(read({ dead: 2 }, failures, 1, ['Night Shop']).title).toBe(
+      'Night Shop is not answering the door',
+    );
+    expect(read({}, [], 1, ['Night Shop', 'Email']).title).toBe(
+      '2 shops are not answering the door',
+    );
   });
 
   it('is calm if nobody has to act', () => {

@@ -38,7 +38,7 @@ A dead letter is a delivery with status `dead`; there is no second queue. `GET /
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `POST .../deliveries/:deliveryId/replay`    | Sends one finished delivery again. 409 if the event is already on its way to that endpoint       |
 | `POST .../replays`                          | Sends all matching dead letters again. Filter by endpoint, event type and time; `{}` matches all |
-| `GET .../replays` and `GET .../replays/:id` | Shows replays, and the progress of one                                                           |
+| `GET .../replays` and `GET .../replays/:id` | Shows replays, each with the number of its deliveries in each status                             |
 
 Both need the developer role and are written to the audit log.
 

@@ -9,7 +9,7 @@ export const HealthStrip = ({ buckets }: Pick<Analytics, 'buckets'>) => (
   <span
     aria-hidden
     data-marks
-    className="flex h-5 w-36 items-end justify-between"
+    className="flex h-5 w-36 max-w-full items-end justify-between"
   >
     {buckets.map(({ start, dead, succeeded, unfinished }) => (
       <span
@@ -20,8 +20,8 @@ export const HealthStrip = ({ buckets }: Pick<Analytics, 'buckets'>) => (
             : unfinished > 0
               ? 'h-3 bg-amber'
               : succeeded > 0
-                ? 'h-3 bg-blue'
-                : 'h-0.5 bg-line'
+                ? 'h-3 bg-green'
+                : 'h-0.5 bg-edge/50'
         }`}
       />
     ))}

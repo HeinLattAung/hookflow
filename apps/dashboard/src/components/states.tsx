@@ -48,12 +48,12 @@ export const Missing = ({
 }) => (
   <div className="max-w-prose">
     {inside ? (
-      <h2 className="text-title-phone font-semibold">{title}</h2>
+      <h2 className="headline text-detail">{title}</h2>
     ) : (
-      <h1 className="text-title-phone font-semibold sm:text-title">{title}</h1>
+      <h1 className="headline text-title">{title}</h1>
     )}
     <p className="mt-2 mb-6 text-soft">{children}</p>
-    <Link href={href} className="tap font-medium underline">
+    <Link href={href} className="tap font-semibold underline">
       {link}
     </Link>
   </div>
@@ -62,9 +62,7 @@ export const Missing = ({
 /** In place of a page that stopped with an error of our own. */
 export const Broken = ({ retry }: { retry: () => void }) => (
   <div role="alert" className="max-w-prose">
-    <h1 className="text-title-phone font-semibold sm:text-title">
-      This page stopped working
-    </h1>
+    <h1 className="headline text-title">This page stopped working</h1>
     <p className="mt-2 mb-6 text-soft">
       Something in the dashboard broke. Your webhooks are not affected: they are
       sent by another part of HookFlow.

@@ -55,6 +55,7 @@ export class ReplaysController {
     return this.replays.replayDead(actor, organizationId, projectId, filter);
   }
 
+  /** Each with the number of its deliveries in each status. */
   @RequireRole('viewer')
   @Get('replays')
   list(
@@ -64,7 +65,6 @@ export class ReplaysController {
     return this.replays.list(projectId, page);
   }
 
-  /** A replay, with the number of its deliveries in each status. */
   @RequireRole('viewer')
   @Get('replays/:replayId')
   get(
