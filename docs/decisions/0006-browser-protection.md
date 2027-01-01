@@ -26,4 +26,4 @@ If somebody finds a way to put a script into the dashboard, it can do everything
 - `style` attributes stay allowed, because the drawings place their parts with them. An attacker could change how a page looks, but not load anything from elsewhere.
 - Browser tests fail when the policy refuses something that HookFlow needs.
 - The hashes depend on how Next.js writes its pages. The build stops if the second build writes other scripts than the first.
-- At first the hashes were written into the finished pages after the build. Everything worked locally, but Vercel serves the pages as `next build` wrote them, so the live page had no protection from inline scripts. After a deployment, look at the live header: `curl -sI https://hookflow-khaki.vercel.app | grep -i content-security`.
+- At first the hashes were written into the finished pages after the build. Everything worked locally, but on Vercel the pages are in another folder and are taken before `next build` ends, so the live page had no protection from inline scripts. After a deployment, look at the live header: `curl -sI https://hookflow-khaki.vercel.app | grep -i content-security`.

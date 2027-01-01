@@ -4,14 +4,15 @@
 //
 // Next.js reads the headers before it writes the pages, so this builds twice:
 // once to learn the hashes, once with them. Changing the pages after the build
-// does not work, because Vercel serves them as `next build` wrote them.
+// does not work, because Vercel takes them as the last step of `next build`.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const app = resolve(import.meta.dirname, '..');
-const pages = resolve(app, '.next/server/app');
+// In `app`, or in `route-cache` when Vercel takes part in the build.
+const pages = resolve(app, '.next/server');
 // It is written into the scripts, so both builds need the same one.
 const BUILD_ID = randomUUID();
 
