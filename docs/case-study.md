@@ -30,11 +30,11 @@ The load test sends 400 events a second and kills the only worker halfway. After
 
 | Accepted | Lost | Arrived twice | 95% accepted within |
 | -------: | ---: | ------------: | ------------------: |
-|   16,001 |    0 |            18 |              7.5 ms |
+|   16,001 |    0 |             4 |              7.1 ms |
 
-The 18 copies are webhooks that were on their way when the worker died. This was a 40 second run on one laptop, so it shows the recovery logic, not years of operation. The [testing page](architecture/testing.md#results-under-load) has the setup and all numbers.
+The 4 copies are webhooks that were on their way when the worker died. This was a 40 second run on one laptop, so it shows the recovery logic, not years of operation. The [testing page](architecture/testing.md#results-under-load) has the setup and all numbers.
 
-The test also found the limit: one worker sends about 300 webhooks a second. Above that the queue grows, and the answer is a second worker.
+The test also found the limit: one worker sends about 800 webhooks a second. Above that the queue grows, and the answer is a second worker.
 
 ## Decisions and their price
 
@@ -48,11 +48,19 @@ The test also found the limit: one worker sends about 300 webhooks a second. Abo
 
 **`project_id` comes first in the primary keys.** A lookup without the tenant does not fit the API, and foreign keys stop one tenant's event from reaching another's endpoint. The price is longer keys everywhere.
 
+## One dead server must not stop the others
+
+The first worker made 20 attempts at once, in the order of the queue. An endpoint that never answers holds its place for 10 seconds. With 30 of them, none of another customer's 250 events arrived within 25 seconds.
+
+A limit per endpoint does not help, because many endpoints fill all places together. So a worker now learns which endpoints answer quickly, and always keeps places free for them. In the same test all 250 arrive, 95% of them within half a second. The price: deliveries to a slow endpoint take longer. [The options](decisions/0007-places-for-slow-endpoints.md)
+
 ## Security: customers choose where the server connects
 
 A webhook service lets strangers tell a server which address to call. Someone will register `http://169.254.169.254`, the address where cloud providers keep credentials.
 
 Checking the URL when it is saved is not enough, because a host name can point somewhere else a second later. The worker looks the name up once, checks every address, and connects to exactly those. It does not follow redirects. [More on security](architecture/security.md).
+
+The dashboard has the opposite problem: it shows text that strangers sent. The browser runs only the scripts that belong to HookFlow, and tests try to put others in. [How](decisions/0006-browser-protection.md)
 
 ## A dashboard for someone in a hurry
 
@@ -66,11 +74,24 @@ The second version starts from one idea: **a webhook has a route.** It is tried,
 - **The title answers the question.** "Nothing needs you" or "10 deliveries did not reach localhost:4999/warehouse", with the button that helps beside it.
 - **Blue only means delivered.** So buttons are dark, and colour never says something alone: there is always a shape or a word.
 - **The rules are written down.** [DESIGN.md](../DESIGN.md) says what belongs where, and one page of the app shows every part in every state.
+- **Motion shows what changed,** and nothing else moves. It uses only what the browser can move without drawing the page again.
 
 The price: the drawings are hand-made and have limits. With more than 60 late deliveries in an hour, a lane shows totals instead.
 
+## Fast on a slow computer
+
+Speed was measured before anything was changed, with a browser four times slower and a slow connection. Now a test fails if a page gets heavier or an action stutters.
+
+| First visit | Scripts before | Scripts now |
+| ----------- | -------------: | ----------: |
+| Public page |         294 KB |      183 KB |
+| Sign in     |         247 KB |      169 KB |
+
+With a million events in one project, lists open in about 10 ms, and the analytics of 30 days went from 578 to 225 ms. The price is in the app itself: its scripts come later, but all together they grew from 318 to 349 KB. [All results](architecture/performance.md)
+
 ## Bugs that the tests found
 
+- **A password in the address.** Whoever pressed "Sign in" before the scripts had loaded sent the email and the password as part of the page's address.
 - **An open redirect.** The sign-in page accepted `/.//evil.test` as a path of its own site. The browser reads it as another site.
 - **Monitoring that failed when it was needed.** With Redis down, the metrics page waited forever. It now answers within 3 seconds and leaves out what it cannot read.
 - **Numbers that lied.** With the worker down, Grafana still showed PostgreSQL as "Up", its last known state. It now says "Unknown".
@@ -81,8 +102,7 @@ To check the tests themselves, parts of the code were broken on purpose. Where n
 ## What is missing
 
 - **Longer retries.** An outage of more than 13 to 19 minutes ends in dead letters. Large providers retry for days.
-- **Limits per endpoint.** Twenty endpoints that never answer can block a worker for up to 10 seconds.
-- **Cleanup.** Old events are never deleted yet.
+- **Deleting old events.** Expired sessions and keys are cleaned up, but events are kept forever.
 - **A new password.** Without email, nobody can reset a forgotten one.
 - **Production.** The app has only run locally and in CI. Only its [public page](https://hookflow-khaki.vercel.app) is online. There are no real customers, and alerts notify nobody.
 

@@ -6,6 +6,7 @@ import { HealthStrip } from '@/components/endpoint-health';
 import { Fetching } from '@/components/states';
 import { RowLink } from '@/components/table';
 import { Button, Empty, Heading, Panel } from '@/components/ui';
+import { EventTypes, WithUrl } from '@/components/url';
 import { api } from '@/lib/api';
 import { healthOf, onlyEndpoint } from '@/lib/timetable';
 import type { Analytics, Endpoint } from '@/lib/types';
@@ -91,9 +92,11 @@ function Item({
   return (
     <li className={`${COLUMNS} relative items-center py-3 hover:bg-tint`}>
       <div className="min-w-0 [overflow-wrap:anywhere]">
-        <RowLink href={href}>{url}</RowLink>
+        <RowLink href={href}>
+          <WithUrl text={url} />
+        </RowLink>
         <p className="line-clamp-2 text-small text-soft">
-          {eventsText(subscribedEvents)}
+          <EventTypes text={eventsText(subscribedEvents)} />
           {description && `. ${description}`}
         </p>
       </div>
@@ -107,7 +110,8 @@ function Item({
               className={`text-small ${health.needsHelp ? 'font-medium text-red' : 'text-soft'}`}
             >
               {health.text}
-              {!health.needsHelp && (
+              {/* Nobody waits for 24 hours. */}
+              {!health.needsHelp && !health.text.endsWith('waiting') && (
                 <span className="sm:sr-only"> in 24 hours</span>
               )}
             </p>

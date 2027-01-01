@@ -16,12 +16,12 @@ interface Voice {
   generate(text: string, options: { voice: string }): Promise<Audio>;
 }
 
-/** Seconds at which a caption appears in this recording. Measure them again after a new one. */
+/** Seconds at which a caption appears in this recording. pnpm demo:record prints them. */
 const lines: [at: number, text: string][] = [
   [0, 'HookFlow delivers webhooks, and loses none when something breaks.'],
   [4, 'A shop sends events. HookFlow signs them and delivers them.'],
   [
-    7.8,
+    7.7,
     "Now the warehouse's server breaks. It answers every webhook with a four oh four.",
   ],
   [15.3, 'The dashboard shows that someone must act.'],
@@ -29,16 +29,16 @@ const lines: [at: number, text: string][] = [
   [23.1, 'They fix their server. One click sends the webhook again.'],
   [28.9, 'Delivered.'],
   [31.8, 'Now a harder case. Our own worker dies in the middle of a delivery.'],
-  [38, 'The webhook was sent, but nobody is left to save the answer.'],
-  [42.2, 'A new worker starts, and waits for the old claim to run out.'],
-  [46.4, 'Found. The result is unknown, so HookFlow sends it again.'],
+  [38.2, 'The webhook was sent, but nobody is left to save the answer.'],
+  [42.4, 'A new worker starts, and waits for the old claim to run out.'],
+  [46.6, 'Found. The result is unknown, so HookFlow sends it again.'],
   [
-    52.4,
+    53.6,
     'Delivered twice, with the same event ID, so the receiver can ignore the copy.',
   ],
-  [57.5, 'Sixteen thousand and one events. None lost. Eighteen arrived twice.'],
+  [58.7, 'Sixteen thousand and one events. None lost.'],
 ];
-const videoSeconds = 62.9;
+const videoSeconds = 64.2;
 const voice = process.env.VOICE ?? 'af_heart';
 
 const kokoro = process.env.KOKORO;

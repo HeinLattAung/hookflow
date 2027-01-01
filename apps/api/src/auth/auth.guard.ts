@@ -6,7 +6,11 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+import type { Response } from 'express';
 import { PrismaService } from '../database/prisma.service.js';
+import { clientAddress } from '../rate-limit/client-address.js';
+import { RateLimiter } from '../rate-limit/rate-limiter.js';
+import { KnownKeys } from './known-keys.js';
 import {
   type ApiKeyIdentity,
   AUTH_MODE,
@@ -20,10 +24,13 @@ const LAST_USED_PRECISION_MS = 60_000;
 /** Runs on every route. A route is only open if it says so with @Public(). */
 @Injectable()
 export class AuthGuard implements CanActivate {
+  private readonly knownKeys = new KnownKeys();
+
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
+    private readonly limiter: RateLimiter,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -34,14 +41,21 @@ export class AuthGuard implements CanActivate {
       ]) ?? 'user';
     if (mode === 'public') return true;
 
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const http = context.switchToHttp();
+    const request = http.getRequest<AuthenticatedRequest>();
     const token = /^Bearer (\S+)$/i.exec(
       request.headers.authorization ?? '',
     )?.[1];
     if (!token) throw new UnauthorizedException();
 
-    if (mode === 'apiKey') request.apiKey = await this.verifyApiKey(token);
-    else request.userId = await this.verifyAccessToken(token);
+    if (mode === 'apiKey') {
+      const address = clientAddress(request.ip);
+      request.apiKey = await this.verifyApiKey(
+        token,
+        address,
+        http.getResponse(),
+      );
+    } else request.userId = await this.verifyAccessToken(token);
     return true;
   }
 
@@ -54,10 +68,21 @@ export class AuthGuard implements CanActivate {
     }
   }
 
-  private async verifyApiKey(token: string): Promise<ApiKeyIdentity> {
+  private async verifyApiKey(
+    token: string,
+    address: string,
+    response: Response,
+  ): Promise<ApiKeyIdentity> {
     if (!token.startsWith(API_KEY_PREFIX)) throw new UnauthorizedException();
+    const keyHash = sha256(token);
+    const hash = Buffer.from(keyHash).toString('base64');
+    // Before the lookup, or wrong keys would keep the database busy. Keys that
+    // worked before pass, so a neighbour with a wrong key cannot block them.
+    if (!this.knownKeys.has(hash)) {
+      await this.limiter.take(response, 'unknownKey', address);
+    }
     const key = await this.prisma.apiKey.findUnique({
-      where: { keyHash: sha256(token) },
+      where: { keyHash },
       include: { project: { select: { deletedAt: true } } },
     });
     const now = new Date();
@@ -67,8 +92,10 @@ export class AuthGuard implements CanActivate {
       key.project.deletedAt ||
       (key.expiresAt && key.expiresAt <= now)
     ) {
+      this.knownKeys.delete(hash);
       throw new UnauthorizedException();
     }
+    this.knownKeys.add(hash);
 
     const { projectId, id, name } = key;
     // Not on every request: that would turn each read into a write.

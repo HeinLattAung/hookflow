@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Segments } from '@/components/forms';
+import { Segments } from '@/components/segments';
 import { Timetable } from '@/components/timetable';
 import type { Analytics, DeliveryStatus, LateDelivery } from '@/lib/types';
 

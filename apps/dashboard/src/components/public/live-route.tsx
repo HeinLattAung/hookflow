@@ -12,8 +12,9 @@ const WAITING_MS = 1500;
 
 /**
  * A delivery that the visitor can break and repair. It is drawn by the same part
- * as in the dashboard, and starts as a finished picture, so nothing moves
- * before someone asks for it.
+ * as in the dashboard, and draws itself once when the page
+ * opens: the one special moment. The style sheet does that, so it does not wait
+ * for the scripts. Afterwards nothing moves before someone asks for it.
  */
 export function LiveRoute() {
   const [run, setRun] = useState(0);
@@ -79,6 +80,7 @@ export function LiveRoute() {
             delivery={delivery}
             picked={shown?.attemptNumber}
             onPick={setPicked}
+            draws={run === 0}
           />
         </div>
       </div>

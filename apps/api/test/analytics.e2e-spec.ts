@@ -108,7 +108,7 @@ describe('analytics (e2e)', () => {
       events: 6,
       deliveries: { succeeded: 3, unfinished: 1, dead: 1, canceled: 1 },
       successRate: 0.75,
-      responseMs: { p50: 200, p95: 290 },
+      responseMs: { p50: 200, p95: 300 },
       bucketSeconds: 3600,
     });
     expect(body).toHaveProperty('endpoints', [

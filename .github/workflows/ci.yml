@@ -49,9 +49,12 @@ jobs:
       - run: pnpm infra:up
       - run: pnpm --filter @hookflow/system-tests exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:browser
+      # Before the next step, which builds the dashboard differently. Sizes only.
+      - run: pnpm test:speed
       - run: pnpm test:showcase
       # Shared runners are slow, so this checks that nothing gets lost, not speed.
       - run: pnpm test:load --rate 50 --seconds 20 --crash
+      - run: pnpm test:slow
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

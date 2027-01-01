@@ -418,6 +418,36 @@ describe('delivery', () => {
     });
   });
 
+  it('lets a delivery wait without counting an attempt', async () => {
+    const { job } = await createDelivery();
+    await Promise.all([
+      service.postpone(job, 30_000),
+      service.postpone(job, 30_000),
+    ]);
+    const delivery = await read(job);
+    expect(delivery).toMatchObject({ status: 'pending', attemptCount: 0 });
+    // Only one row, although the job came twice.
+    expect(delivery.outboxEvents).toMatchObject([
+      { availableAt: delivery.nextAttemptAt, publishedAt: null },
+    ]);
+    const wait = delivery.nextAttemptAt!.getTime() - Date.now();
+    expect(wait).toBeGreaterThan(25_000);
+    expect(wait).toBeLessThan(35_000);
+    await service.deliver(job); // too early
+    expect(received).toHaveLength(0);
+  });
+
+  it('postpones nothing that is finished', async () => {
+    const { job } = await createDelivery();
+    await service.deliver(job);
+    await service.postpone(job, 1000);
+    expect(await read(job)).toMatchObject({
+      status: 'succeeded',
+      nextAttemptAt: null,
+      outboxEvents: [],
+    });
+  });
+
   it('counts attempts by result, and only times the first one', async () => {
     metrics.registry.resetMetrics();
     const { job } = await createDelivery();
@@ -443,6 +473,65 @@ describe('delivery', () => {
     expect(text).toContain('hookflow_first_attempt_delay_seconds_count 2');
   });
 
+  it('keeps up with one busy endpoint, without going back to PostgreSQL', async () => {
+    const redis = new Redis(redisUrl.href, { maxRetriesPerRequest: null });
+    const queue = new Queue(DELIVERY_QUEUE, { connection: redis });
+    await queue.obliterate({ force: true });
+    const worker = new DeliveryWorker(service, metrics, config);
+    const errors = vi.spyOn(Logger.prototype, 'error');
+    metrics.registry.resetMetrics();
+    try {
+      let open = 0;
+      let most = 0;
+      answer = (_, response) => {
+        most = Math.max(most, ++open);
+        void sleep(50).then(() => {
+          open--;
+          response.end('ok');
+        });
+      };
+      const { projectId, endpointId, job } = await createDelivery();
+      const events = Array.from({ length: 199 }, () => ({
+        projectId,
+        id: randomUUID(),
+        eventType: 'test',
+        payload: {},
+      }));
+      await prisma.event.createMany({ data: events });
+      const deliveries = events.map(({ id }) => ({
+        projectId,
+        id: randomUUID(),
+        eventId: id,
+        endpointId,
+        nextAttemptAt: aMomentAgo(),
+      }));
+      await prisma.eventDelivery.createMany({ data: deliveries });
+      await queue.addBulk(
+        [job.deliveryId, ...deliveries.map(({ id }) => id)].map(
+          (deliveryId) => ({
+            name: 'deliver',
+            data: { projectId, deliveryId, endpointId },
+          }),
+        ),
+      );
+      worker.onApplicationBootstrap();
+      const succeeded = () =>
+        prisma.eventDelivery.count({
+          where: { projectId, status: 'succeeded', attemptCount: 1 },
+        });
+      // Ten rounds of 20 need half a second, plus half a second for the first.
+      await vi.waitFor(async () => expect(await succeeded()).toBe(200), 4000);
+      expect(most).toBeLessThanOrEqual(20);
+      expect(most).toBeGreaterThan(10);
+      expect(await prisma.outboxEvent.count({ where: { projectId } })).toBe(0);
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      await worker.beforeApplicationShutdown();
+      await queue.obliterate({ force: true });
+      redis.disconnect();
+    }
+  });
+
   it('goes through the queue, survives our own errors, and finishes before stopping', async () => {
     const redis = new Redis(redisUrl.href, { maxRetriesPerRequest: null });
     const queue = new Queue(DELIVERY_QUEUE, { connection: redis });
@@ -451,7 +540,7 @@ describe('delivery', () => {
     await prisma.outboxEvent.deleteMany();
     const deliveryQueue = new DeliveryQueue(config);
     const publisher = new OutboxPublisher(prisma, deliveryQueue);
-    const worker = new DeliveryWorker(service, config);
+    const worker = new DeliveryWorker(service, metrics, config);
     try {
       await vi.waitFor(() => expect(deliveryQueue.isReady).toBe(true));
       answer = (_, response) =>

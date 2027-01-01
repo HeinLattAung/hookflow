@@ -13,4 +13,4 @@ One step at a time: design, build, test, report the remaining risks, get approva
 - [x] 9. Testing and observability: integration, E2E and load tests, CI, Prometheus, Grafana
 - [x] 10. Portfolio release: documentation, diagrams, demo recording, case study
 
-After that, the dashboard was designed again in ten steps: the [frontend roadmap](frontend-roadmap.md).
+After that, the dashboard was designed again in ten steps: the [frontend roadmap](frontend-roadmap.md). Then it was made safer, faster and smoother in seven: the [upgrade roadmap](upgrade-roadmap.md).

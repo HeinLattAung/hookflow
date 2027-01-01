@@ -32,7 +32,7 @@ test('a new user sends a first webhook', async ({
   await dialog.getByLabel('Event types').fill('order/created');
   await dialog.getByRole('button', { name: 'Add endpoint' }).click();
   await expect(dialog.getByRole('alert')).toContainText(
-    'must look like order.created',
+    'Must look like order.created',
   );
   await dialog.getByLabel('Event types').fill('order.created, order.paid');
   await dialog.getByRole('button', { name: 'Add endpoint' }).click();

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --hostname localhost --port 3000",
     "build": "next build",
-    "build:showcase": "mkdir -p public && cp ../../docs/media/demo.mp4 ../../docs/media/overview-light.png public/ && NEXT_PUBLIC_SHOWCASE=true next build",
+    "build:showcase": "mkdir -p public && cp ../../docs/media/demo.mp4 ../../docs/media/overview-light.png public/ && NEXT_PUBLIC_SHOWCASE=true next build && node scripts/protect-pages.mts",
     "start": "next start --hostname localhost --port 3000",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",

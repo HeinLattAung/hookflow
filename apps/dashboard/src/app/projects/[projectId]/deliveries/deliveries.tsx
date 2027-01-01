@@ -1,9 +1,11 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { Route, statusText } from '@/components/delivery-status';
-import { Checkbox, Segments, Select } from '@/components/forms';
+import { Checkbox } from '@/components/forms';
+import { Segments } from '@/components/segments';
+import { Select } from '@/components/select';
 import { ReplayFailures } from '@/components/replay-failures';
 import { Inset, List, ListBody, ListHeader, Split } from '@/components/split';
 import { Fetching } from '@/components/states';
@@ -26,7 +28,7 @@ export function Deliveries({ children }: { children: ReactNode }) {
     'endpointId',
     'latest',
   );
-  const deliveries = usePages<Delivery>(
+  const { query: deliveries, rows } = usePages<Delivery>(
     [projectId, 'deliveries'],
     `${path}/deliveries`,
     filters,
@@ -34,6 +36,24 @@ export function Deliveries({ children }: { children: ReactNode }) {
   const base = `/projects/${projectId}/deliveries`;
   const status = filters.status as DeliveryStatus | '';
   const rare = status && !QUICK.includes(status) ? [status] : [];
+  const { urlOf } = endpoints;
+  const items = useMemo(
+    () =>
+      (rows ?? []).map((delivery) => ({
+        id: delivery.id,
+        createdAt: delivery.createdAt,
+        href: `${base}/${delivery.id}${query}`,
+        title: delivery.eventType,
+        note: <UrlInRow url={urlOf(delivery.endpointId)} />,
+        mark: (
+          <>
+            <span className="sr-only">{statusText(delivery.status)}</span>
+            <Route {...delivery} />
+          </>
+        ),
+      })),
+    [rows, base, query, urlOf],
+  );
   const list = (
     <>
       <ListHeader title="Deliveries">
@@ -79,7 +99,7 @@ export function Deliveries({ children }: { children: ReactNode }) {
             >
               Hide sent again
             </Checkbox>
-            {!!deliveries.rows?.length && (
+            {!!rows?.length && (
               <ReplayFailures endpointId={filters.endpointId} />
             )}
           </div>
@@ -93,27 +113,17 @@ export function Deliveries({ children }: { children: ReactNode }) {
             </div>
           </Inset>
         )}
-        {deliveries.rows?.length === 0 && (
+        {rows?.length === 0 && (
           <Inset>
             <NoDeliveries status={status} isFiltered={isFiltered} />
           </Inset>
         )}
+        {/* Other filters make another list, not new rows in this one. */}
         <List
+          key={query}
           label="Deliveries"
           openId={deliveryId}
-          items={(deliveries.rows ?? []).map((delivery) => ({
-            id: delivery.id,
-            createdAt: delivery.createdAt,
-            href: `${base}/${delivery.id}${query}`,
-            title: delivery.eventType,
-            note: <UrlInRow url={endpoints.urlOf(delivery.endpointId)} />,
-            mark: (
-              <>
-                <span className="sr-only">{statusText(delivery.status)}</span>
-                <Route {...delivery} />
-              </>
-            ),
-          }))}
+          items={items}
         />
         <Inset>
           <LoadMore query={deliveries} />

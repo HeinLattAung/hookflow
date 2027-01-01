@@ -1,16 +1,29 @@
 import { Fragment } from 'react';
 import { shortUrl } from '@/lib/format';
 
-/** An address in a title. It breaks before a slash, not inside a word. */
-export const UrlInTitle = ({ url }: { url: string }) =>
-  shortUrl(url)
-    .split(/(?=\/)/)
-    .map((part, index) => (
-      <Fragment key={index}>
-        <wbr />
-        {part}
-      </Fragment>
-    ));
+const breaking = (text: string, before: RegExp) =>
+  text.split(before).map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
+
+/** Text with an address in it. It breaks before a slash, not inside a word. */
+export const WithUrl = ({ text }: { text: string }) =>
+  breaking(text, /(?<=[^/])(?=\/[^/])/);
+
+/** An address in a title. */
+export const UrlInTitle = ({ url }: { url: string }) => (
+  <>
+    <wbr />
+    <WithUrl text={shortUrl(url)} />
+  </>
+);
+
+/** Event types can be long too. They break before a dot or an underscore. */
+export const EventTypes = ({ text }: { text: string }) =>
+  breaking(text, /(?=[._])/);
 
 /**
  * An address on one line. Without enough space it loses its middle, because

@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { api } from './api';
 import type { Page } from './types';
 
@@ -23,5 +24,9 @@ export function usePages<T>(
     refetchInterval: ({ state }) =>
       state.data?.pages.length === 1 ? 5000 : false,
   });
-  return { ...query, rows: query.data?.pages.flatMap(({ data }) => data) };
+  const { data } = query;
+  // The same array until a row changes, so that a list can skip its rows.
+  const rows = useMemo(() => data?.pages.flatMap(({ data }) => data), [data]);
+  // Not spread: a page is drawn again only for the parts of `query` it reads.
+  return { query, rows };
 }

@@ -1,15 +1,8 @@
 'use client';
 
-import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { useMutation } from '@tanstack/react-query';
-import {
-  Check,
-  ChevronsUpDown,
-  Menu as MenuIcon,
-  Search,
-  X,
-} from 'lucide-react';
+import { Check, ChevronsUpDown, Menu as MenuIcon, Search } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -22,15 +15,22 @@ import { signOut } from '@/lib/api';
 import { type CurrentProject, PAGES } from '@/lib/pages';
 import { useUser } from '@/lib/use-project';
 import { useWorkspaces } from '@/lib/use-workspaces';
-import { CommandMenu } from './command-menu';
+import { later, useLaterParts } from './later';
 import { Logo } from './logo';
-import { BACKDROP, MENU_ITEM, MenuPopup } from './overlays';
+import { MENU_ITEM, MenuPopup } from './overlays';
 import { toast } from './toasts';
 
 const CONTROL =
   'flex min-h-9 items-center gap-2 rounded-control border border-control px-2.5 text-start hover:bg-frame-pick pointer-coarse:min-h-11 [&_svg]:size-4.5 [&_svg]:shrink-0';
 const ICON_BUTTON =
-  'grid size-9 shrink-0 place-items-center rounded-control hover:bg-frame-pick pointer-coarse:size-11 [&_svg]:size-5';
+  'presses grid size-9 shrink-0 place-items-center rounded-control hover:bg-frame-pick pointer-coarse:size-11 [&_svg]:size-5';
+
+const CommandMenu = later(() =>
+  import('./command-menu').then(({ CommandMenu }) => CommandMenu),
+);
+const PhoneMenu = later(() =>
+  import('./phone-menu').then(({ PhoneMenu }) => PhoneMenu),
+);
 
 /**
  * Around every page after sign-in. In a project, the navigation is at the left
@@ -45,6 +45,9 @@ export function Frame({
   children: ReactNode;
 }) {
   const [searching, setSearching] = useState(false);
+  // Undefined until it was open once, because only then its script is needed.
+  const [menuOpen, setMenuOpen] = useState<boolean>();
+  useLaterParts();
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey))
@@ -83,7 +86,8 @@ export function Frame({
         </aside>
       )}
       <header
-        className={`framed flex min-h-14 items-center gap-2 px-4 py-2 sm:px-6 ${current ? 'lg:hidden' : ''}`}
+        data-top-bar={current ? '' : undefined}
+        className={`framed z-5 flex h-15 items-center gap-2 px-4 sm:px-6 ${current ? 'lg:hidden' : ''}`}
       >
         <Home small={current !== undefined} />
         {current && (
@@ -101,7 +105,16 @@ export function Frame({
             <Search aria-hidden />
           </button>
           {current ? (
-            <PhoneMenu projectId={current.id} />
+            <button
+              type="button"
+              aria-label="Menu"
+              aria-haspopup="dialog"
+              aria-expanded={!!menuOpen}
+              className={ICON_BUTTON}
+              onClick={() => setMenuOpen(true)}
+            >
+              <MenuIcon aria-hidden />
+            </button>
           ) : (
             <div className="max-w-48">
               <Account />
@@ -118,6 +131,21 @@ export function Frame({
           {children}
         </div>
       </main>
+      {current && menuOpen !== undefined && (
+        <PhoneMenu
+          open={menuOpen}
+          setOpen={setMenuOpen}
+          closeClass={ICON_BUTTON}
+        >
+          <Navigation
+            projectId={current.id}
+            onNavigate={() => setMenuOpen(false)}
+          />
+          <div className="mt-auto pb-2">
+            <Account />
+          </div>
+        </PhoneMenu>
+      )}
       {searching && (
         <CommandMenu current={current} onClose={() => setSearching(false)} />
       )}
@@ -172,42 +200,6 @@ function Navigation({
   );
 }
 
-function PhoneMenu({ projectId }: { projectId: string }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    // On a wide window the navigation is on the page itself.
-    const wide = window.matchMedia('(min-width: 68.75rem)');
-    const close = () => setOpen(false);
-    wide.addEventListener('change', close);
-    return () => wide.removeEventListener('change', close);
-  }, []);
-  return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger aria-label="Menu" className={ICON_BUTTON}>
-        <MenuIcon aria-hidden />
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Backdrop className={BACKDROP} />
-        <Dialog.Popup
-          data-modal
-          className="framed fixed inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto overscroll-contain px-3 py-2 transition-transform duration-300 ease-out outline-none data-ending-style:translate-x-full data-starting-style:translate-x-full"
-        >
-          <div className="flex min-h-10 items-center justify-between pl-2.5">
-            <Dialog.Title className="font-semibold">Menu</Dialog.Title>
-            <Dialog.Close aria-label="Close" className={ICON_BUTTON}>
-              <X aria-hidden />
-            </Dialog.Close>
-          </div>
-          <Navigation projectId={projectId} onNavigate={() => setOpen(false)} />
-          <div className="mt-auto pb-2">
-            <Account />
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
 function SearchButton({ onClick }: { onClick: () => void }) {
   const isApple = useSyncExternalStore(
     () => () => undefined,
@@ -246,11 +238,10 @@ function Switcher({ current }: { current: CurrentProject }) {
           <span className="block truncate font-medium">
             {name ?? 'Projects'}
           </span>{' '}
-          {current.organization && (
-            <span className="hidden truncate text-small text-frame-soft lg:block">
-              {current.organization}
-            </span>
-          )}
+          {/* The space keeps the line, so that nothing moves once it is known. */}
+          <span className="hidden truncate text-small text-frame-soft lg:block">
+            {current.organization ?? '\u00a0'}
+          </span>
         </span>
         <ChevronsUpDown aria-hidden />
       </Menu.Trigger>

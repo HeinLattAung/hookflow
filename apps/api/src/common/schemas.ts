@@ -1,6 +1,14 @@
 import { z } from 'zod';
 
-export const nameSchema = z.string().trim().min(1).max(100);
+/** People read these messages in the dashboard, after the name of the field. */
+export const tooLong = (max: number) =>
+  `must not be longer than ${max} characters`;
+
+export const nameSchema = z
+  .string()
+  .trim()
+  .min(1, 'must not be empty')
+  .max(100, tooLong(100));
 
 export const slugSchema = z
   .string()
@@ -16,5 +24,5 @@ export const emailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .max(254)
+  .max(254, tooLong(254))
   .pipe(z.email());

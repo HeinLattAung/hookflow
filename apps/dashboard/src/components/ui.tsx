@@ -24,7 +24,7 @@ const BUTTONS = {
 };
 
 const BUTTON =
-  'relative inline-flex min-h-9 items-center justify-center gap-2 rounded-control px-3.5 py-1.5 text-small font-medium whitespace-nowrap transition-[background-color,opacity] duration-150 disabled:cursor-not-allowed pointer-coarse:min-h-11 [&_svg]:size-4.5 [&_svg]:shrink-0';
+  'presses relative inline-flex min-h-9 items-center justify-center gap-2 rounded-control px-3.5 py-1.5 text-small font-medium whitespace-nowrap disabled:cursor-not-allowed pointer-coarse:min-h-11 [&_svg]:size-4.5 [&_svg]:shrink-0';
 
 /** Looks like a button, but leads to a page. */
 export const ButtonLink = ({
@@ -66,7 +66,7 @@ export function Button({
       </span>
       {busy && (
         <span
-          className={`absolute inset-0 grid place-items-center ${kind === 'secondary' ? 'text-ink' : 'text-on-action'}`}
+          className={`appears absolute inset-0 grid place-items-center ${kind === 'secondary' ? 'text-ink' : 'text-on-action'}`}
         >
           <LoaderCircle className="animate-spin" aria-hidden />
         </span>
@@ -148,7 +148,7 @@ export function Notice({ error }: { error: Error | null }) {
   return (
     <p
       role="alert"
-      className="flex gap-2.5 rounded-code bg-red-tint px-3 py-2.5 text-small text-red"
+      className="enters flex gap-2.5 rounded-code bg-red-tint px-3 py-2.5 text-small text-red"
     >
       <CircleAlert className="size-4.5 shrink-0" aria-hidden />
       <span className="min-w-0 break-words">{error.message}</span>
@@ -223,7 +223,12 @@ export function CopyButton({
         )
       }
     >
-      <span aria-live="polite">{label}</span>
+      <span aria-live="polite">
+        {/* Its own element for each word, so that a new one fades in. */}
+        <span key={label} className={label === children ? '' : 'appears'}>
+          {label}
+        </span>
+      </span>
     </Button>
   );
 }

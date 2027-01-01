@@ -1,5 +1,6 @@
 'use client';
 
+import { CSPProvider } from '@base-ui/react/csp-provider';
 import {
   MutationCache,
   QueryCache,
@@ -24,7 +25,14 @@ const onError = (error: Error) => {
   if (error instanceof SignedOutError) goToLogin();
 };
 
-export function Providers({ children }: { children: ReactNode }) {
+export function Providers({
+  nonce,
+  children,
+}: {
+  /** Allows the few styles that Base UI adds to the page. */
+  nonce: string | undefined;
+  children: ReactNode;
+}) {
   const [client] = useState(
     () =>
       new QueryClient({
@@ -48,7 +56,10 @@ export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => onSignOut(goToLogin), []);
   return (
     <QueryClientProvider client={client}>
-      <Toasts>{children}</Toasts>
+      <CSPProvider nonce={nonce}>
+        {children}
+        <Toasts />
+      </CSPProvider>
     </QueryClientProvider>
   );
 }

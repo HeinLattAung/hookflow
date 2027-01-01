@@ -98,6 +98,11 @@ export function summarize(
           unfinished > 0
             ? ` ${number(unfinished)} ${unfinished === 1 ? 'is' : 'are'} still on the way.`
             : ''
+        }${
+          // Otherwise the chart seems to disagree with the title.
+          dead > failures && failures < MANY
+            ? ' The chart also counts failures that were sent again or belong to a disabled endpoint.'
+            : ''
         }`
       : events > 0
         ? `In the last ${period}, no endpoint wanted the events that arrived.`
@@ -155,11 +160,15 @@ export function healthOf({ deliveries, openFailures }: Analytics): {
   const { succeeded, unfinished, dead, canceled } = deliveries;
   const total = succeeded + unfinished + dead + canceled;
   if (total === 0) return { text: 'No deliveries', needsHelp: false };
+  const waiting = `${number(unfinished)} waiting`;
   return {
     text:
       succeeded === total
         ? `${total === 1 ? '1' : `All ${number(total)}`} arrived`
-        : `${number(succeeded)} of ${number(total)} arrived`,
+        : unfinished === total
+          ? waiting
+          : // What is only waiting is no failure.
+            `${number(succeeded)} of ${number(total)} arrived${unfinished > 0 ? `, ${waiting}` : ''}`,
     needsHelp: false,
   };
 }

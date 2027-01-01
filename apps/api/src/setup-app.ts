@@ -24,6 +24,9 @@ export function setupApp(app: NestExpressApplication): void {
   app.enableCors({
     origin: config.get('CORS_ORIGIN', { infer: true }),
     credentials: true, // the refresh token cookie
+    // Otherwise the browser asks for permission again before almost every
+    // request. Two hours is the most that Chrome accepts.
+    maxAge: 7200,
   });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.enableShutdownHooks();

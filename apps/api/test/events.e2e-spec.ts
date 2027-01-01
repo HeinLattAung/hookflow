@@ -109,14 +109,17 @@ describe('endpoints and events (e2e)', () => {
       { subscribedEvents: [] },
       { subscribedEvents: ['bad type'] },
       { subscribedEvents: ['order.created', 'order.created'] },
-    ])('rejects %j', async (input) => {
-      await owner
+    ])('rejects %j and says why in plain words', async (input) => {
+      const { body } = await owner
         .call('post', endpointsPath(), {
           url: 'https://example.com',
           subscribedEvents: ['*'],
           ...input,
         })
         .expect(400);
+      const { message } = body as { message: string | string[] };
+      // The dashboard shows it below the field.
+      expect([message].flat().join()).not.toMatch(/expected|invalid/i);
     });
 
     it('cannot be changed to a private address', async () => {

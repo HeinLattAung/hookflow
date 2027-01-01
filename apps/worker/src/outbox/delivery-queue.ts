@@ -9,6 +9,7 @@ export interface OutboxRow {
   id: bigint;
   projectId: string;
   deliveryId: string;
+  endpointId: string;
 }
 
 /** The sending side of the BullMQ queue. */
@@ -67,9 +68,9 @@ export class DeliveryQueue implements OnApplicationShutdown {
   /** BullMQ ignores a job id it already holds, so publishing twice is harmless. */
   async publish(rows: OutboxRow[]): Promise<void> {
     await this.queue.addBulk(
-      rows.map(({ id, projectId, deliveryId }) => ({
+      rows.map(({ id, projectId, deliveryId, endpointId }) => ({
         name: 'deliver',
-        data: { projectId, deliveryId },
+        data: { projectId, deliveryId, endpointId },
         opts: { jobId: `outbox-${id}` },
       })),
     );

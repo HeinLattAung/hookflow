@@ -2,6 +2,7 @@ import { HookFlow } from '@hookflow/sdk';
 import { createOrganization, createProject, register } from '../account.ts';
 import { API_URL } from '../stack.ts';
 import { expect, signIn, test } from './fixtures.ts';
+import { expectCheap, watchMotion } from './motion.ts';
 
 // One account for all, because the API limits how many one address can create.
 let user: Awaited<ReturnType<typeof register>>;
@@ -151,17 +152,45 @@ test('a temporary failure is retried while the page is open', async ({
   const { projectId, user, hookflow } = await setUp(receiver.url);
   await hookflow.sendEvent({ eventType: 'order.paid', data: {} });
 
+  const take = await watchMotion(page);
   await page.goto(`/projects/${projectId}/deliveries`);
   await signIn(page, user);
   await page.getByRole('link', { name: /order.paid/ }).click();
   await expect(page.getByText('Refused with 503')).toBeVisible();
   await expect(page.getByText(/^Attempt 2 is due/)).toBeVisible();
+  await page.waitForTimeout(300);
+  await take();
   // The first wait is 5 to 7.5 seconds.
   await expect(page.getByText('Accepted with 200')).toBeVisible({
     timeout: 15_000,
   });
   await expect(page.getByText(/^Accepted on attempt 2, after/)).toBeVisible();
+  await page.waitForTimeout(300);
+  expectCheap(await take(), 'a new attempt');
   // Every attempt keeps its own answer.
   await page.getByRole('button', { name: /^Attempt 1/ }).click();
   await expect(page.getByText('busy')).toBeVisible();
+
+  // A new row pushes the others down, and the colour follows the open one.
+  await hookflow.sendEvent({ eventType: 'order.created', data: {} });
+  const newest = page.getByRole('link', { name: /order.created/ });
+  await newest.waitFor();
+  await page.waitForTimeout(300);
+  const added = await take();
+  expectCheap(added, 'a new row');
+  expect(added).toContainEqual({
+    tag: 'ul',
+    properties: ['translate'],
+    ms: 300,
+  });
+  await newest.click();
+  await expect(newest).toHaveAttribute('aria-current', 'true');
+  await page.waitForTimeout(300);
+  const opened = await take();
+  expectCheap(opened, 'opening another delivery');
+  expect(opened).toContainEqual({
+    tag: 'span',
+    properties: ['translate'],
+    ms: 200,
+  });
 });

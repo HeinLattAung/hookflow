@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
+import { useCallback } from 'react';
 import { api } from './api';
 import { hasRole } from './roles';
 import type {
@@ -55,13 +56,17 @@ export function useEndpoints() {
     queryKey: [projectId, 'endpoints'],
     queryFn: () => api<Endpoint[]>(`${path}/endpoints`),
   });
+  const { data, isPending } = query;
   return {
     ...query,
     /** False for a deleted one, which past deliveries still name. */
-    has: (id: string) => !!query.data?.some((endpoint) => endpoint.id === id),
-    urlOf: (id: string) =>
-      query.data?.find((endpoint) => endpoint.id === id)?.url ??
-      (query.isPending ? '' : 'Deleted endpoint'),
+    has: (id: string) => !!data?.some((endpoint) => endpoint.id === id),
+    urlOf: useCallback(
+      (id: string) =>
+        data?.find((endpoint) => endpoint.id === id)?.url ??
+        (isPending ? '' : 'Deleted endpoint'),
+      [data, isPending],
+    ),
   };
 }
 

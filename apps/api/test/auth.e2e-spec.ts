@@ -145,15 +145,40 @@ describe('authentication (e2e)', () => {
       await refresh(current).expect(401);
     });
 
+    it('answers again when the browser never received the answer', async () => {
+      const user = await TestUser.register(app);
+      await refresh(user.cookie).expect(200); // lost: the page was left
+      await refresh(user.cookie).expect(200); // lost again
+      const received = cookieOf(await refresh(user.cookie).expect(200));
+      await ageUse(user);
+      await refresh(received).expect(200);
+    });
+
+    it('does not answer again once an answer was used', async () => {
+      const user = await TestUser.register(app);
+      const received = cookieOf(await refresh(user.cookie).expect(200));
+      const current = cookieOf(await refresh(received).expect(200));
+      await refresh(user.cookie).expect(401);
+      await refresh(current).expect(200);
+    });
+
+    it('ends the session when two answers to one token are used', async () => {
+      const user = await TestUser.register(app);
+      const received = cookieOf(await refresh(user.cookie).expect(200));
+      const copied = cookieOf(await refresh(user.cookie).expect(200));
+      const current = cookieOf(await refresh(received).expect(200));
+      await refresh(copied).expect(401);
+      await refresh(current).expect(401);
+    });
+
     it('keeps the session when two tabs refresh at once', async () => {
       const user = await TestUser.register(app);
       const responses = await Promise.all(
         Array.from({ length: 5 }, () => refresh(user.cookie)),
       );
-      const [winner, ...others] = responses.filter((r) => r.status === 200);
-      expect(others).toHaveLength(0);
-      if (!winner) throw new Error('No refresh succeeded');
-      await refresh(cookieOf(winner)).expect(200);
+      expect(responses.map(({ status }) => status)).toEqual(Array(5).fill(200));
+      // The browser keeps one of the answers.
+      await refresh(cookieOf(responses[2]!)).expect(200);
     });
 
     it('leaves no usable token when logout races a refresh', async () => {

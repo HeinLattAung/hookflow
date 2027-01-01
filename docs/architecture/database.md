@@ -170,14 +170,18 @@ Partial indexes contain only the rows in that state, so they stay small as histo
 
 ## Retention
 
-Planned; no cleanup job exists yet.
+The worker looks every hour for rows that nothing needs any more and deletes them in batches of 1,000.
 
-| Data                         | Kept                             |
-| ---------------------------- | -------------------------------- |
-| Events, deliveries, attempts | 30 days, then deleted in batches |
-| Published outbox rows        | 1 day                            |
-| Idempotency keys             | 1 day                            |
-| Audit logs                   | Forever                          |
+| Data                         | Kept                                                           |
+| ---------------------------- | -------------------------------------------------------------- |
+| Refresh tokens               | Until an hour after they expire, also when used or revoked     |
+| Idempotency keys             | 1 day, plus an hour                                            |
+| Signing secrets, rotated out | Until an hour after they expire                                |
+| Published outbox rows        | 1 day                                                          |
+| Events, deliveries, attempts | Forever. Planned: 30 days, but that deletes customers' history |
+| Audit logs                   | Forever                                                        |
+
+Used refresh tokens stay until they expire, because using one again must end the session.
 
 Deleting an event also deletes its deliveries and attempts, so it can no longer be replayed. Table partitioning would make deletion cheaper, but complicates every key. It is not worth it at this volume.
 

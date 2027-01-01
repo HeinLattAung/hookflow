@@ -29,23 +29,26 @@ const STATUS: Record<Replay['status'], string> = {
 
 export function Replays() {
   const { projectId, path } = useProject();
-  const replays = usePages<Replay>([projectId, 'replays'], `${path}/replays`);
+  const { query: replays, rows } = usePages<Replay>(
+    [projectId, 'replays'],
+    `${path}/replays`,
+  );
   return (
     <>
       <Heading title="Replays">
         <ReplayFailures />
       </Heading>
       <Fetching query={replays} />
-      {replays.rows && (
+      {rows && (
         <Panel>
-          {replays.rows.length === 0 ? (
+          {rows.length === 0 ? (
             <Empty title="No replays yet">
               When a receiver was down for long, replay its failed deliveries
               here once it works again.
             </Empty>
           ) : (
             <ul className="divide-y divide-line border-y border-line">
-              {replays.rows.map((replay, index) => (
+              {rows.map((replay, index) => (
                 <ReplayItem
                   key={replay.id}
                   replay={replay}

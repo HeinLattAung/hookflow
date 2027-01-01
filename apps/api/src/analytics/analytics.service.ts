@@ -79,33 +79,45 @@ export class AnalyticsService {
         WHERE project_id = ${projectId}::uuid AND id >= ${firstId}::uuid`,
         this.prisma.$queryRaw<
           {
-            bucket: number;
+            start: Date;
             endpointId: string;
             status: DeliveryStatus;
             again: boolean;
             count: number;
           }[]
         >`
-        SELECT floor(extract(epoch FROM created_at - ${since}::timestamptz) * 1000 / ${bucketMs}::int)::int AS bucket,
-          endpoint_id AS "endpointId", status::text,
+        SELECT date_bin(make_interval(secs => ${bucketMs / 1000}::int), created_at, ${since}::timestamptz) AS start,
+          endpoint_id AS "endpointId", status,
           attempt_count > 1 AS again, count(*)::int AS count
         FROM event_deliveries
         WHERE project_id = ${projectId}::uuid AND id >= ${firstId}::uuid
         GROUP BY 1, 2, 3, 4
         ORDER BY 2, 1`,
         // One row per endpoint, and one with a null endpoint for all together.
+        // Counts each duration first: percentile_cont would sort every attempt,
+        // which takes three times as long for a million.
         this.prisma.$queryRaw<
           { endpointId: string | null; p50: number; p95: number }[]
         >`
-        SELECT d.endpoint_id AS "endpointId",
-          percentile_cont(0.5) WITHIN GROUP (ORDER BY a.duration_ms) AS p50,
-          percentile_cont(0.95) WITHIN GROUP (ORDER BY a.duration_ms) AS p95
-        FROM delivery_attempts AS a
-        JOIN event_deliveries AS d ON d.project_id = a.project_id AND d.id = a.delivery_id
-        WHERE a.project_id = ${projectId}::uuid AND a.delivery_id >= ${firstId}::uuid
-          AND d.project_id = ${projectId}::uuid AND d.id >= ${firstId}::uuid
-          AND a.response_status IS NOT NULL
-        GROUP BY GROUPING SETS ((d.endpoint_id), ())`,
+        WITH counts AS (
+          SELECT d.endpoint_id, a.duration_ms AS ms, count(*) AS count
+          FROM delivery_attempts AS a
+          JOIN event_deliveries AS d ON d.project_id = a.project_id AND d.id = a.delivery_id
+          WHERE a.project_id = ${projectId}::uuid AND a.delivery_id >= ${firstId}::uuid
+            AND d.project_id = ${projectId}::uuid AND d.id >= ${firstId}::uuid
+            AND a.response_status IS NOT NULL AND a.duration_ms IS NOT NULL
+          GROUP BY 1, 2
+        ), places AS (
+          SELECT endpoint_id, ms,
+            sum(sum(count)) OVER (PARTITION BY endpoint_id ORDER BY ms) AS place,
+            sum(sum(count)) OVER (PARTITION BY endpoint_id) AS total
+          FROM counts
+          GROUP BY GROUPING SETS ((endpoint_id, ms), (ms))
+        )
+        SELECT endpoint_id AS "endpointId",
+          min(ms) FILTER (WHERE place >= total * 0.5) AS p50,
+          min(ms) FILTER (WHERE place >= total * 0.95) AS p95
+        FROM places GROUP BY 1`,
         this.openFailures(projectId),
         range === '1h' ? this.routes(projectId, firstId) : [],
       ]);
@@ -116,7 +128,8 @@ export class AnalyticsService {
       ...noCounts(),
     }));
     const endpoints = new Map<string, EndpointCounts>();
-    for (const { bucket, endpointId, status, again, count } of groups) {
+    for (const { start, endpointId, status, again, count } of groups) {
+      const bucket = (start.getTime() - since.getTime()) / bucketMs;
       const key =
         status === 'pending' || status === 'processing' ? 'unfinished' : status;
       const endpoint = endpoints.get(endpointId) ?? {
@@ -140,9 +153,7 @@ export class AnalyticsService {
 
     const responseMs = (id: string | null) => {
       const row = latencies.find(({ endpointId }) => endpointId === id);
-      return row && row.p50 !== null
-        ? { p50: Math.round(row.p50), p95: Math.round(row.p95) }
-        : null;
+      return row ? { p50: row.p50, p95: row.p95 } : null;
     };
     return {
       since,

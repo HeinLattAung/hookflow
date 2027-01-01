@@ -84,6 +84,11 @@ describe('summarize', () => {
     expect(one.title).toBe('1 delivery did not reach a.test');
     expect(one.text).toBe('In the last 24 hours, 9 of 10 deliveries arrived.');
     expect(one.endpointId).toBe('a');
+    // The chart shows more failures than the title, so the text says why.
+    const again = read({ dead: 2 }, [{ endpointId: 'a', count: 1 }]);
+    expect(again.text).toContain('also counts failures that were sent again');
+    const capped = read({ dead: 2000 }, [{ endpointId: 'a', count: 1000 }]);
+    expect(capped.text).not.toContain('sent again');
     const two = read({}, [
       { endpointId: 'a', count: 2 },
       { endpointId: 'b', count: 1 },
@@ -158,6 +163,14 @@ describe('one endpoint', () => {
     expect(read('a')).toEqual({ text: '2 need you', needsHelp: true });
     expect(read('b')).toEqual({ text: 'All 1,492 arrived', needsHelp: false });
     expect(read('new').text).toBe('No deliveries');
+    // Waiting is not failing.
+    const waiting = (some: Partial<Counts>) =>
+      healthOf({ ...onlyEndpoint(project, 'b'), deliveries: counts(some) })
+        .text;
+    expect(waiting({ unfinished: 1 })).toBe('1 waiting');
+    expect(waiting({ succeeded: 8, unfinished: 2 })).toBe(
+      '8 of 10 arrived, 2 waiting',
+    );
     // Failures that were sent again need nobody.
     const again = { ...onlyEndpoint(project, 'a'), openFailures: [] };
     expect(healthOf(again)).toEqual({

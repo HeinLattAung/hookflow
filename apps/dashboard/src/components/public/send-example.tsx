@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Segments } from '@/components/forms';
+import { Segments } from '@/components/segments';
 import { Code, CopyButton } from '@/components/ui';
 import { API_URL } from '@/lib/api';
 

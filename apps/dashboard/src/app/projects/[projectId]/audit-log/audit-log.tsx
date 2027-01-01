@@ -1,6 +1,6 @@
 'use client';
 
-import { Select } from '@/components/forms';
+import { Select } from '@/components/select';
 import { Fetching } from '@/components/states';
 import { Button, Empty, Heading, LoadMore, Panel } from '@/components/ui';
 import { sentenceOf } from '@/lib/audit';
@@ -29,14 +29,12 @@ export function AuditLog() {
 
 function Log({ organization }: { organization: Organization }) {
   const { filters, set, isFiltered } = useFilters('about');
-  const entries = usePages<AuditEntry>(
+  const { query: entries, rows } = usePages<AuditEntry>(
     ['organizations', organization.id, 'audit-logs'],
     `/v1/organizations/${organization.id}/audit-logs`,
     filters,
   );
-  const days = Map.groupBy(entries.rows ?? [], ({ createdAt }) =>
-    dayName(createdAt),
-  );
+  const days = Map.groupBy(rows ?? [], ({ createdAt }) => dayName(createdAt));
   return (
     <>
       <div className="-mt-3 mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -60,7 +58,7 @@ function Log({ organization }: { organization: Organization }) {
       </div>
       <Fetching query={entries} />
       <Panel>
-        {entries.rows?.length === 0 && (
+        {rows?.length === 0 && (
           <Empty
             title="No such changes yet"
             action={

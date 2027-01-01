@@ -89,21 +89,23 @@ Numbers always use `tabular-nums` and stand right-aligned in tables. Sentence ca
 ## Layout
 
 - **Desktop:** navigation on the left, with the project at the top and the account at the bottom. Events and deliveries show the details beside the list, not on another page. The list is 400 wide, and 352 or 320 in a narrower window.
-- **Below 1100:** the navigation becomes a top bar with a menu. The project stays in the bar.
+- **Below 1100:** the navigation becomes a top bar with a menu. The project stays in the bar, and the bar stays at the top while the page scrolls.
 - **Without a project** (the list of projects, a project that does not exist): only the top bar, because there is nothing to navigate.
 - **Public pages** (the first page, signing in, creating an account): a dark blue band, the same in light and dark, that holds the logo, one large sentence and a route. The first page shows it above the content, and signing in shows it at the left. It is the only place for large type.
 - **Below 700:** the list and the details are separate views with a way back. Nothing is hidden without another way to reach it.
+- **Below 480 of height** (a phone on its side, or with its keyboard open): the bar and the filters of a list scroll away, so that there is room for rows. The buttons of a dialog stay in sight at every height.
 
 ## Components
 
-- **Use the shared parts** in `components/`: `ui`, `forms`, `overlays`, `toasts`, `table`, `split`, `delivery-status`, `delivery-route`, `url` and `timetable`. A new part, or a new state of one, is added to `/design` too.
+- **Use the shared parts** in `components/`: `ui`, `forms`, `select`, `segments`, `overlays`, `toasts`, `table`, `split`, `delivery-status`, `delivery-route`, `url` and `timetable`. A new part, or a new state of one, is added to `/design` too.
 - **Buttons:** one main button per screen. Others have a `control` edge. Deleting is a red word in a menu or a dialog, never beside the everyday buttons. Deleting a whole project has its own section at the end of its settings, and asks for the project's name.
 - **Secrets that are shown once:** a dialog that a click outside does not close. Copying is the main button until it is done, and closing without it asks again.
-- **Health of an endpoint in a list:** one mark for each hour. Failures are red and also taller, and the words beside the marks say the same.
+- **Health of an endpoint in a list:** one mark for each hour. Failures are red and also taller, and the words beside the marks say the same. What is only waiting is called waiting.
+- **Tables of numbers:** the failures are never outside the screen of a phone.
 - **Choices that need a sentence each,** such as roles: radio buttons with the sentence below the name, not a menu that hides it.
 - **Status:** a mark and a word in the colour of the status. No coloured pill in every row.
 - **Lists with details** (`split`): rows by day with a name, one line below it, the route and the time. For Tab a list is one stop. The arrow keys move between rows, and open details follow.
-- **Addresses** (`url`): in a title they break before a slash. In a row they lose their middle, because endpoints of one server differ only at the end.
+- **Long names** (`url`): in a title or a heading, an address breaks before a slash and an event type before a dot or an underscore, never inside a word. In a row, an address loses its middle, because endpoints of one server differ only at the end.
 - **Advice:** a failed attempt says what happened and what to do about it (`lib/attempts.ts`).
 - **Selected row:** the `picked` surface, never a coloured bar at the side.
 - **Command menu** (`Cmd K` or `Ctrl K`): every page, the main actions, other projects, and events by type. A new page is added to `lib/pages.ts`, which also feeds the navigation. It never opens over another dialog.
@@ -111,17 +113,41 @@ Numbers always use `tabular-nums` and stand right-aligned in tables. Sentence ca
 - **Loading:** keep the shape of the content, and show it only after 200 ms. Nothing that is already readable may move when the data arrives.
 - **Not loaded:** the message and "Try again", in place of the data. The rest of the page stays usable. A page that crashes keeps the navigation.
 - **Messages:** a message in the corner only when the page itself does not show the result. One about a failure stays until it is closed.
-- **Errors:** beside the thing that failed, with what happened and what to do.
+- **Errors:** beside the thing that failed, with what happened and what to do. One about a field stands below that field, which also gets the focus.
 - **High contrast mode of the system:** it replaces the colours. What is chosen gets an outline, buttons an edge, and charts keep their colours (`data-marks`).
 - **Labels for screen readers** contain the visible words in the same order, or control by voice does not find the button.
 - **Icons:** Lucide, 18 pixels, one stroke width. Always with a word, or with a label for screen readers.
 
 ## Motion
 
-- Feedback up to 150 ms, menus 200 ms, panels up to 300 ms, starting fast and ending slowly.
-- Only `transform` and `opacity`.
-- One special moment: when a delivery is sent again, its route grows with each real attempt.
-- Nothing moves for decoration, and nothing moves on page load. With "reduce motion" on, everything changes at once.
+Motion answers one question: what did this change, and where did it go? If it answers nothing, it is left out.
+
+| What                                    | Time   | How                                                                                             |
+| --------------------------------------- | ------ | ----------------------------------------------------------------------------------------------- |
+| Pressing a button                       | 100 ms | It shrinks a little. Not if it opens a menu, which moves                                        |
+| A tick, a new word, an error, a spinner | 150 ms | Fades in. An error also comes down 4 pixels                                                     |
+| Menus and lists of choices              | 150 ms | Grow a little out of the button that opened them                                                |
+| The chosen one of a few                 | 200 ms | Its edge slides to it from the one before                                                       |
+| Dialogs and the command menu            | 200 ms | Fade in and grow a little, and the page behind gets darker                                      |
+| The colour of the open row              | 200 ms | Moves there from the row that was open before                                                   |
+| Details beside a list                   | 150 ms | Fade in                                                                                         |
+| New rows in a list                      | 300 ms | Come out from under the heading and push the others down. Not for someone who has scrolled down |
+| A new result in a row, a finished step  | 300 ms | The mark pops up                                                                                |
+| A new attempt on a route                | 300 ms | Its mark pops up, the line draws itself, and the older stops make room                          |
+| The menu on a phone, and messages       | 300 ms | Come in from the edge they belong to                                                            |
+| Anything that closes                    | 120 ms | Fades out. Leaving is faster, because the reader is done                                        |
+| Loading                                 | slow   | After 200 ms the shapes appear and get lighter and darker                                       |
+
+- **Only `opacity`, `scale`, `translate` and `rotate` move.** The browser can do that without drawing the page again. Colours and sizes change at once.
+- **Nothing waits for motion.** A dialog can be typed into and closed while it still opens. What leaves cannot be clicked any more.
+- **Starting fast, ending slowly**, with the one curve `ease-out`. No bouncing.
+- **Not on the things themselves:** no motion for a row under the pointer, for numbers that update, or for text that is already readable.
+- **Nothing moves on page load**, and nothing for decoration. Only what changes while someone watches may move.
+- **One special moment:** on the first page the route draws itself once, stop by stop, in about a second. It shows what HookFlow does before anyone reads it. It starts with the page and does not wait for the scripts. It does not play again when a phone is turned.
+- **With "reduce motion" on**, everything changes at once. Only a spinner still turns, slowly.
+- **No library.** The browser's own transitions are enough. The names are in `globals.css`: `pops`, `dims`, `presses`, `turns`, `appears`, `enters`, `arrives`, `draws`, `breathes`. What they cannot do is in `lib/motion.ts`: fading out what React removed, and letting something move from its old place.
+
+Browser tests use the shared parts, the first page, a list and a route, and fail if anything else than these four properties moves or takes over 300 ms. `pnpm test:speed` checks that it stays smooth.
 
 ## Words
 

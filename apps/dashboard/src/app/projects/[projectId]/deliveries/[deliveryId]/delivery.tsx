@@ -18,7 +18,7 @@ import {
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { advice, isAccepted, longResult } from '@/lib/attempts';
-import { UrlInTitle } from '@/components/url';
+import { EventTypes, UrlInTitle } from '@/components/url';
 import { duration, fullTime, shortUrl } from '@/lib/format';
 import { formatJson } from '@/lib/json';
 import type {
@@ -111,7 +111,7 @@ function Details({ delivery }: { delivery: DeliveryDetail }) {
   const needsHelp = status === 'dead' && !newer;
   const title = `${delivery.eventType} ${VERBS[status]}`;
   return (
-    <>
+    <div className="appears">
       {/* Reads out what changes while the page is open, without the clock. */}
       <p role="status" className="sr-only">
         {title} {shortUrl(url)}
@@ -119,7 +119,8 @@ function Details({ delivery }: { delivery: DeliveryDetail }) {
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
         <div className="min-w-0 flex-[1_1_18rem]">
           <h2 className="line-clamp-3 text-title-phone font-semibold [overflow-wrap:anywhere] @min-[35rem]:text-title">
-            {title} <UrlInTitle url={url} />
+            <EventTypes text={delivery.eventType} /> {VERBS[status]}{' '}
+            <UrlInTitle url={url} />
           </h2>
           <p className="mt-3 flex flex-wrap gap-x-3">
             <Status status={status} />
@@ -197,7 +198,7 @@ function Details({ delivery }: { delivery: DeliveryDetail }) {
           </Fact>
         </Facts>
       </div>
-    </>
+    </div>
   );
 }
 

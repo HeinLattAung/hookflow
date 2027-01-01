@@ -5,6 +5,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { leaves } from '@/lib/motion';
 import { type CurrentProject, PAGES } from '@/lib/pages';
 import { useWorkspaces } from '@/lib/use-workspaces';
 import { BACKDROP, MENU_ITEM } from './overlays';
@@ -68,10 +69,11 @@ export function CommandMenu({
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className={BACKDROP} />
+        <Dialog.Backdrop ref={leaves} className={BACKDROP} />
         <Dialog.Popup
+          ref={leaves}
           data-modal
-          className="floats fixed top-[12dvh] left-1/2 flex max-h-[70dvh] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 flex-col rounded-dialog outline-none"
+          className="floats pops fixed top-[12dvh] left-1/2 flex max-h-[70dvh] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 flex-col rounded-dialog outline-none"
         >
           <Dialog.Title className="sr-only">Search</Dialog.Title>
           <Autocomplete.Root

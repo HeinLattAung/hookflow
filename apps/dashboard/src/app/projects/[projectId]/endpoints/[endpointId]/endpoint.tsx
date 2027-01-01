@@ -7,7 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Route, statusText } from '@/components/delivery-status';
 import { EndpointForm, useEndpointChange } from '@/components/endpoint-form';
-import { Select } from '@/components/forms';
+import { Select } from '@/components/select';
 import { Confirm, Menu, SecretDialog } from '@/components/overlays';
 import { ReplayFailures } from '@/components/replay-failures';
 import { Fetching, isMissing, Missing } from '@/components/states';

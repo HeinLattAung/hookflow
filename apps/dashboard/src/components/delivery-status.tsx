@@ -1,3 +1,5 @@
+'use client';
+
 import {
   Ban,
   CircleCheck,
@@ -6,6 +8,7 @@ import {
   type LucideIcon,
   Send,
 } from 'lucide-react';
+import { useState } from 'react';
 import { placesOf } from '@/lib/route';
 import type { Delivery, DeliveryStatus } from '@/lib/types';
 
@@ -58,6 +61,8 @@ export function Route({
   'status' | 'attemptCount' | 'attemptTimes' | 'nextAttemptAt'
 >) {
   const label = countAttempts(attemptCount);
+  const result = `${status} ${attemptCount}`;
+  const [first] = useState(result);
   const [, color] = STATUS[status];
   const times = attemptTimes.map((time) => Date.parse(time));
   const last = times.at(-1) ?? 0;
@@ -91,32 +96,35 @@ export function Route({
           className="fill-ground stroke-red"
         />
       ))}
-      {status === 'succeeded' && places.length === 0 ? (
-        <rect
-          x={end - 2}
-          y="1"
-          width="4"
-          height="12"
-          rx="1"
-          fill="currentColor"
-        />
-      ) : status === 'succeeded' ? (
-        <circle cx={end} cy="7" r="5" fill="currentColor" />
-      ) : status === 'dead' ? (
-        <rect x={end - 5} y="2" width="10" height="10" fill="currentColor" />
-      ) : status === 'canceled' ? (
-        <path d={`M${end} 2v10`} stroke="currentColor" strokeWidth="2" />
-      ) : (
-        <circle
-          cx={end}
-          cy="7"
-          r="4.25"
-          strokeWidth="1.5"
-          strokeDasharray={status === 'pending' ? '2 2' : undefined}
-          stroke="currentColor"
-          className="fill-ground"
-        />
-      )}
+      {/* A new result pops up, but not those that were there from the start. */}
+      <g key={result} className={result === first ? '' : 'arrives'}>
+        {status === 'succeeded' && places.length === 0 ? (
+          <rect
+            x={end - 2}
+            y="1"
+            width="4"
+            height="12"
+            rx="1"
+            fill="currentColor"
+          />
+        ) : status === 'succeeded' ? (
+          <circle cx={end} cy="7" r="5" fill="currentColor" />
+        ) : status === 'dead' ? (
+          <rect x={end - 5} y="2" width="10" height="10" fill="currentColor" />
+        ) : status === 'canceled' ? (
+          <path d={`M${end} 2v10`} stroke="currentColor" strokeWidth="2" />
+        ) : (
+          <circle
+            cx={end}
+            cy="7"
+            r="4.25"
+            strokeWidth="1.5"
+            strokeDasharray={status === 'pending' ? '2 2' : undefined}
+            stroke="currentColor"
+            className="fill-ground"
+          />
+        )}
+      </g>
     </svg>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { statusText } from '@/components/delivery-status';
 import { Field } from '@/components/forms';
 import { Inset, List, ListBody, ListHeader, Split } from '@/components/split';
@@ -16,12 +16,23 @@ export function Events({ children }: { children: ReactNode }) {
   const { eventId } = useParams<{ eventId?: string }>();
   const { projectId, path } = useProject();
   const { filters, set, isFiltered, query } = useFilters('eventType');
-  const events = usePages<EventSummary>(
+  const { query: events, rows } = usePages<EventSummary>(
     [projectId, 'events'],
     `${path}/events`,
     filters,
   );
   const base = `/projects/${projectId}/events`;
+  const items = useMemo(
+    () =>
+      (rows ?? []).map((event) => ({
+        id: event.id,
+        createdAt: event.createdAt,
+        href: `${base}/${event.id}${query}`,
+        title: event.eventType,
+        note: <Summary deliveries={event.deliveries} />,
+      })),
+    [rows, base, query],
+  );
   const list = (
     <>
       <ListHeader title="Events">
@@ -41,7 +52,7 @@ export function Events({ children }: { children: ReactNode }) {
               name="eventType"
               label="Event type"
               hideLabel
-              placeholder="order.created"
+              placeholder="Filter by event type"
               defaultValue={filters.eventType}
             />
           </div>
@@ -59,7 +70,7 @@ export function Events({ children }: { children: ReactNode }) {
             </div>
           </Inset>
         )}
-        {events.rows?.length === 0 && (
+        {rows?.length === 0 && (
           <Inset>
             <Empty
               title={isFiltered ? 'No events of this type' : 'No events yet'}
@@ -70,17 +81,8 @@ export function Events({ children }: { children: ReactNode }) {
             </Empty>
           </Inset>
         )}
-        <List
-          label="Events"
-          openId={eventId}
-          items={(events.rows ?? []).map((event) => ({
-            id: event.id,
-            createdAt: event.createdAt,
-            href: `${base}/${event.id}${query}`,
-            title: event.eventType,
-            note: <Summary deliveries={event.deliveries} />,
-          }))}
-        />
+        {/* Other filters make another list, not new rows in this one. */}
+        <List key={query} label="Events" openId={eventId} items={items} />
         <Inset>
           <LoadMore query={events} />
         </Inset>

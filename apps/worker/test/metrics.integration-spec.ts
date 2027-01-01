@@ -70,7 +70,9 @@ describe('system metrics', () => {
       await prisma.outboxEvent.createMany({
         data: [row(-100), row(-20), row(60), row(-500, new Date())],
       });
-      await queue.publish([{ id: 1n, projectId, deliveryId: randomUUID() }]);
+      await queue.publish([
+        { id: 1n, projectId, deliveryId: randomUUID(), endpointId },
+      ]);
 
       const lines = await read();
       expect(lines).toContain('hookflow_outbox_due_rows 2');

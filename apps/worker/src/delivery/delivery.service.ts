@@ -25,8 +25,8 @@ interface ClaimedRow {
   eventId: string;
   eventType: string;
   createdAt: Date;
-  /** Milliseconds since the delivery was created, by the clock of PostgreSQL. */
-  ageMs: number;
+  /** Milliseconds since it was due, by the clock of PostgreSQL. */
+  lateMs: number;
   /** The exact JSON text the customer sent. */
   data: string;
 }
@@ -51,13 +51,19 @@ export class DeliveryService {
   /**
    * Makes one attempt. After a crash between sending and saving, the recovery
    * sweep tries again, so the receiver may get the event a second time.
+   *
+   * Returns how long the receiver took, or nothing if it was not asked.
    */
-  async deliver(job: DeliveryJob, timeoutMs = TIMEOUT_MS): Promise<void> {
+  async deliver(
+    job: DeliveryJob,
+    timeoutMs = TIMEOUT_MS,
+  ): Promise<number | undefined> {
     const claim = await this.claim(job);
-    if (!claim) return;
-    // Retries wait on purpose, so they say nothing about how busy we are.
+    if (!claim) return undefined;
+    // Retries and slow endpoints wait on purpose, which says nothing about how
+    // busy we are.
     if (claim.attemptNumber === 1) {
-      this.metrics.firstAttemptDelay.observe(Math.max(claim.ageMs, 0) / 1000);
+      this.metrics.firstAttemptDelay.observe(Math.max(claim.lateMs, 0) / 1000);
     }
 
     const timestamp = Math.floor(Date.now() / 1000);
@@ -86,10 +92,31 @@ export class DeliveryService {
       this.logger.warn(
         `Delivery ${job.deliveryId}: attempt ${claim.attemptNumber} finished too late, its result was dropped`,
       );
-      return;
+      return result.durationMs;
     }
     this.metrics.webhookDuration.observe((result.durationMs ?? 0) / 1000);
     this.count(claim.attemptNumber, result);
+    return result.durationMs;
+  }
+
+  /**
+   * Lets a delivery wait because its endpoint is slow. Like a retry it waits in
+   * PostgreSQL, but it does not count as an attempt.
+   */
+  async postpone(
+    { projectId, deliveryId }: DeliveryJob,
+    waitMs: number,
+  ): Promise<void> {
+    await this.prisma.$executeRaw`
+      WITH postponed AS (
+        UPDATE event_deliveries
+        SET next_attempt_at = now() + make_interval(secs => ${waitMs / 1000}::float8)
+        WHERE project_id = ${projectId}::uuid AND id = ${deliveryId}::uuid
+          AND status = 'pending' AND next_attempt_at <= now()
+        RETURNING project_id, id, next_attempt_at
+      )
+      INSERT INTO outbox_events (project_id, delivery_id, available_at)
+      SELECT project_id, id, next_attempt_at FROM postponed`;
   }
 
   /** Call it after the transaction, so a rollback is not counted. */
@@ -121,19 +148,20 @@ export class DeliveryService {
           next_attempt_at = NULL,
           locked_until = CASE WHEN target.active THEN now() + make_interval(secs => ${LEASE_SECONDS}) END,
           finished_at = CASE WHEN NOT target.active THEN now() END
-        FROM events AS e, (
+        FROM events AS e, event_deliveries AS before, (
           SELECT endpoints.project_id, endpoints.id, url,
             enabled AND endpoints.deleted_at IS NULL AND projects.deleted_at IS NULL AS active
           FROM endpoints JOIN projects ON projects.id = endpoints.project_id
         ) AS target
         WHERE d.project_id = ${projectId}::uuid AND d.id = ${deliveryId}::uuid
           AND d.status = 'pending' AND d.next_attempt_at <= now()
+          AND before.project_id = d.project_id AND before.id = d.id
           AND e.project_id = d.project_id AND e.id = d.event_id
           AND target.project_id = d.project_id AND target.id = d.endpoint_id
         RETURNING d.status::text, d.attempt_count AS "attemptNumber",
           d.endpoint_id AS "endpointId", target.url, e.id AS "eventId",
           e.event_type AS "eventType", e.created_at AS "createdAt",
-          (extract(epoch FROM now() - d.created_at) * 1000)::float8 AS "ageMs",
+          (extract(epoch FROM now() - before.next_attempt_at) * 1000)::float8 AS "lateMs",
           e.payload::text AS data`;
       if (row?.status !== 'processing') return null;
 

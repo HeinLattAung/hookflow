@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, fieldError, otherError } from '@/lib/api';
 import type { Endpoint } from '@/lib/types';
 import { useProject } from '@/lib/use-project';
 import { Field } from './forms';
@@ -87,6 +87,7 @@ export function EndpointForm({
           placeholder="https://example.com/webhooks"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
+          error={fieldError(save.error, 'url')}
           required
         />
         <Field
@@ -95,6 +96,7 @@ export function EndpointForm({
           hint="Separate them with commas. Leave it empty to receive all events."
           value={events}
           onChange={(event) => setEvents(event.target.value)}
+          error={fieldError(save.error, 'subscribedEvents')}
         />
         <Field
           label="Description"
@@ -102,7 +104,7 @@ export function EndpointForm({
           value={description}
           onChange={(event) => setDescription(event.target.value)}
         />
-        <Notice error={save.error} />
+        <Notice error={otherError(save.error, 'url', 'subscribedEvents')} />
         <Actions>
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" kind="primary" busy={save.isPending}>

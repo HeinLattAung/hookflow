@@ -10,7 +10,7 @@ The API address is `http://localhost:4000`. To change it, set `NEXT_PUBLIC_API_U
 - Each refresh token works once. Requests in one tab share one refresh, and a browser lock lets tabs take turns.
 - Signing out in one tab signs out the others and drops everything they had loaded.
 - After signing in, the dashboard only returns to paths of its own site. The way back survives the change between signing in and creating an account.
-- No other site may show the dashboard in a frame. There is no `script-src` policy yet, so a script injected into the page would not be blocked by the browser.
+- No other site may show the dashboard in a frame. [Injected scripts are blocked](security.md#scripts-in-the-dashboard).
 
 ## What it shows
 
@@ -75,7 +75,7 @@ Events and deliveries keep the list in the layout of their route, and the detail
 
 ## Updates
 
-Pages update by asking the API again: every second for an open delivery that is on its way, every 2 seconds for an open event, every 3 seconds for the first steps, and every 5 seconds for lists and the overview. A list stops once older rows are loaded. Filters are in the URL, so a filtered page can be shared.
+Pages update by asking the API again: every second for an open delivery that is on its way, every 2 seconds for an open event, every 3 seconds for the first steps, and every 5 seconds for lists and the overview. For 7 days the overview waits 15 seconds, and for 30 days 30. A list stops once older rows are loaded. Filters are in the URL, so a filtered page can be shared.
 
 Event data is indented without parsing it. `JSON.parse` would show the number `12345678901234567890` as `12345678901234567000`.
 
@@ -84,7 +84,7 @@ Event data is indented without parsing it. `JSON.parse` would show the number `1
 The rules are in [DESIGN.md](../../DESIGN.md), and why these libraries: [decision 4](../decisions/0004-interface-parts.md).
 
 - `app/globals.css` holds every colour, size and corner. Tailwind's own values are removed, so a class outside the design has no effect. A test checks the contrast of the text colours in light and dark.
-- `components/` holds the shared parts. Pages do not style their own buttons, fields or dialogs.
+- `components/` holds the shared parts. What no page needs at first is wrapped in `later()`, so its script comes after the page. Pages do not style their own buttons, fields or dialogs.
 - The public page `/` needs no account and asks the API for nothing. Its route is a sample: `lib/simulation.ts` repeats the waits of the worker without the random part, and shows them faster. **When the waits in `retry-policy.ts` change, change them there too**, and in the text of the page. The webhook on the page is signed with the secret `whsec_example`, and a browser test checks the signature.
 - `pnpm --filter dashboard build:showcase` builds the public page for hosting without the API: it adds the recording, leads to GitHub instead of signing in, and sends `/login`, `/register` and `/projects` back to `/`. `apps/dashboard/vercel.json` uses it, with `apps/dashboard` as the root directory in Vercel. [Why](../decisions/0005-public-page-on-vercel.md)
 - `/design` shows every part in every state. It needs no account, holds only sample data, and no page links to it. The browser tests use it to check the keyboard and phone behaviour.
@@ -98,7 +98,7 @@ The rules are in [DESIGN.md](../../DESIGN.md), and why these libraries: [decisio
 - `late` counts deliveries that arrived after more than one attempt. They are part of `succeeded`.
 - `openFailures` stops counting at 1,000, because more would not change what a person does.
 - `routes` holds single deliveries, for the last hour only, and is null for an endpoint with more than 60.
-- Response times count attempts that got a response, whatever its status. Timeouts are not in them.
+- Response times count attempts that got a response, whatever its status. Timeouts are not in them. `p95` is a time that really occurred: 95% of the attempts took at most that long.
 - `utcOffset`, in minutes, makes days start at the reader's midnight. In a range that includes a clock change, days before it start an hour off.
 
-The numbers are counted from the delivery tables on each request, so they are always exact and there is no second copy to keep in step. IDs start with their creation time, so the primary keys find a period without new indexes. With 300,000 deliveries in one project on a laptop, the slowest of the queries took 38 ms for 30 days (100,000 deliveries). With 10,000 failures among them, counting the open ones took 42 ms, and the routes of the last hour 50 ms. A project with millions of deliveries a month would need totals saved per hour.
+The numbers are counted from the delivery tables on each request, so they are always exact and there is no second copy to keep in step. IDs start with their creation time, so the primary keys find a period without new indexes. With 1.2 million deliveries in one project, 30 days take 225 ms on a laptop: [results](performance.md#a-million-events). A project with many millions a month would need totals saved per hour.

@@ -8,6 +8,7 @@ import { Fetching } from '@/components/states';
 import { Cell, Row, RowLink, Table } from '@/components/table';
 import { Timetable } from '@/components/timetable';
 import { ButtonLink, Panel } from '@/components/ui';
+import { UrlInRow, WithUrl } from '@/components/url';
 import { api } from '@/lib/api';
 import { duration, percent, shortUrl } from '@/lib/format';
 import { summarize } from '@/lib/timetable';
@@ -17,13 +18,15 @@ import { useEndpoints, useProject } from '@/lib/use-project';
 
 export function Overview() {
   const { projectId, path } = useProject();
+  // Someone who sees the first event arrive here also sees what became of it.
+  const [isNew, setIsNew] = useState(false);
   const newest = useQuery({
     queryKey: [projectId, 'events', 'newest'],
     queryFn: () => api<Page<EventSummary>>(`${path}/events?limit=10`),
-    refetchInterval: 3000,
+    refetchInterval: isNew ? 3000 : false,
   });
-  // Someone who sees the first event arrive here also sees what became of it.
-  const [isNew, setIsNew] = useState(false);
+  // Asked for at once: waiting for the answer above would show them later.
+  const figures = { endpoints: useEndpoints(), ...useAnalytics() };
   const events = newest.data?.data ?? [];
   const event =
     events.find(({ deliveries }) =>
@@ -33,15 +36,19 @@ export function Overview() {
   if (isNew) {
     return <FirstSteps event={event} onFinish={() => setIsNew(false)} />;
   }
-  return newest.data ? <Figures /> : <Fetching query={newest} />;
+  return newest.data ? <Figures {...figures} /> : <Fetching query={newest} />;
 }
 
-function Figures() {
+function Figures({
+  endpoints,
+  analytics,
+  period,
+  picker,
+}: { endpoints: ReturnType<typeof useEndpoints> } & ReturnType<
+  typeof useAnalytics
+>) {
   const { projectId } = useProject();
   const base = `/projects/${projectId}/deliveries`;
-  const endpoints = useEndpoints();
-  const { analytics, period, picker } = useAnalytics();
-
   const problem = [analytics, endpoints].find(({ error }) => error);
   const { data } = analytics;
   if (!data || !endpoints.data) {
@@ -74,7 +81,7 @@ function Figures() {
         <div className="min-w-0 flex-[1_1_20rem]">
           <div role="status">
             <h1 className="line-clamp-3 text-title-phone font-semibold [overflow-wrap:anywhere] sm:text-title">
-              {summary.title}
+              <WithUrl text={summary.title} />
             </h1>
           </div>
           <p className="mt-2 text-soft">{summary.text}</p>
@@ -119,11 +126,11 @@ function Figures() {
               {results.map(
                 ({ endpointId, successRate, deliveries, responseMs }) => (
                   <Row key={endpointId}>
-                    <Cell className="max-w-80 min-w-40 truncate">
+                    <Cell className="max-w-44 min-w-40 sm:max-w-80">
                       <RowLink
                         href={`/projects/${projectId}/endpoints/${endpointId}`}
                       >
-                        {shortUrl(endpoints.urlOf(endpointId))}
+                        <UrlInRow url={endpoints.urlOf(endpointId)} />
                       </RowLink>
                     </Cell>
                     <Cell number>{percent(successRate)}</Cell>

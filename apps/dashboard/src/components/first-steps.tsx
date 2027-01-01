@@ -167,6 +167,7 @@ function Step({
   text: string;
   children: ReactNode;
 }) {
+  const [wasDone] = useState(isDone);
   // Only the last stop is a real delivery, and blue means delivered.
   const mark = isDone
     ? isLast
@@ -189,7 +190,7 @@ function Step({
         {isDone && (
           <Check
             key="done"
-            className="size-4.5"
+            className={`size-4.5 ${wasDone ? '' : 'arrives'}`}
             strokeWidth={2.5}
             aria-hidden
           />

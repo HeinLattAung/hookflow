@@ -9,6 +9,7 @@ import { MetricsService } from './metrics/metrics.service.js';
 import { SystemMetrics } from './metrics/system-metrics.js';
 import { DeliveryQueue } from './outbox/delivery-queue.js';
 import { OutboxPublisher } from './outbox/outbox-publisher.js';
+import { CleanupService } from './recovery/cleanup.service.js';
 import { KeyRotationService } from './recovery/key-rotation.service.js';
 import { RecoveryService } from './recovery/recovery.service.js';
 import { ReplayService } from './replay/replay.service.js';
@@ -32,6 +33,7 @@ import { ReplayService } from './replay/replay.service.js';
     RecoveryService,
     ReplayService,
     KeyRotationService,
+    CleanupService,
   ],
 })
 export class AppModule {}

@@ -32,12 +32,14 @@ export class OutboxPublisher extends BackgroundLoop {
     return this.prisma.$transaction(
       async (tx) => {
         const rows = await tx.$queryRaw<OutboxRow[]>`
-          SELECT id, project_id AS "projectId", delivery_id AS "deliveryId"
-          FROM outbox_events
-          WHERE published_at IS NULL AND available_at <= now()
-          ORDER BY available_at, id
+          SELECT o.id, o.project_id AS "projectId",
+            o.delivery_id AS "deliveryId", d.endpoint_id AS "endpointId"
+          FROM outbox_events AS o JOIN event_deliveries AS d
+            ON d.project_id = o.project_id AND d.id = o.delivery_id
+          WHERE o.published_at IS NULL AND o.available_at <= now()
+          ORDER BY o.available_at, o.id
           LIMIT ${BATCH_SIZE}
-          FOR UPDATE SKIP LOCKED`;
+          FOR UPDATE OF o SKIP LOCKED`;
         if (rows.length === 0) return 0;
 
         await this.queue.publish(rows);

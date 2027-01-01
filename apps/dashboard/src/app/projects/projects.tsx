@@ -9,7 +9,7 @@ import { Field } from '@/components/forms';
 import { Dialog } from '@/components/overlays';
 import { Fetching } from '@/components/states';
 import { Button, Heading, Notice, Panel } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, fieldError, otherError } from '@/lib/api';
 import { slugFor } from '@/lib/format';
 import type { Organization, Project } from '@/lib/types';
 import { useWorkspaces } from '@/lib/use-workspaces';
@@ -123,6 +123,8 @@ function CreateProject({
       router.push(`/projects/${id}`);
     },
   });
+  // Both names are `name` for the API, and the organization comes first.
+  const wrongName = fieldError(create.error, 'name');
   return (
     <form
       className="space-y-4"
@@ -137,11 +139,18 @@ function CreateProject({
           name="organization"
           maxLength={100}
           readOnly={organizationId !== null}
+          error={organizationId === null ? wrongName : undefined}
           required
         />
       )}
-      <Field label="Project name" name="project" maxLength={100} required />
-      <Notice error={create.error} />
+      <Field
+        label="Project name"
+        name="project"
+        maxLength={100}
+        error={organizationId === null ? undefined : wrongName}
+        required
+      />
+      <Notice error={otherError(create.error, 'name')} />
       <Button
         type="submit"
         kind="primary"

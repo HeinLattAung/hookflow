@@ -7,6 +7,8 @@ const ENDPOINT = 'https://example.com/hooks';
 
 // One account for all, because the API limits how many one address can create.
 let user: Awaited<ReturnType<typeof register>>;
+// One worker, because each worker creates this account again.
+test.describe.configure({ mode: 'default' });
 test.beforeAll(async () => {
   user = await register('Aye Aye');
 });

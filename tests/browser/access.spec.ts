@@ -4,6 +4,7 @@ import {
   createProject,
   register,
 } from '../account.ts';
+import { API_URL } from '../stack.ts';
 import { expect, signIn, test } from './fixtures.ts';
 
 test('a session survives a reload and ends in every tab', async ({
@@ -33,10 +34,51 @@ test('a session survives a reload and ends in every tab', async ({
   await expect(page).toHaveURL(/\/login/);
 });
 
-test('signing in never leads to another site', async ({ page }) => {
+test('leaving a page while the session is renewed does not sign out', async ({
+  page,
+  context,
+}) => {
   const user = await register();
-  await page.goto('/login?next=/.//example.com');
+  await createOrganization(user.token);
+  await page.goto('/login');
   await signIn(page, user);
+  const heading = page.getByRole('heading', { name: 'Test shop' });
+  await expect(heading).toBeVisible();
+
+  // The API answers, but the browser has gone and never stores the new cookie.
+  const refresh = '**/v1/auth/refresh';
+  let lost = 0;
+  await page.route(refresh, async (route) => {
+    const cookies = await context.cookies(`${API_URL}/v1/auth`);
+    expect((await route.fetch()).status()).toBe(200);
+    await context.addCookies(cookies);
+    lost++;
+    await route.abort();
+  });
+  await page.reload();
+  await expect.poll(() => lost).toBeGreaterThan(0);
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.reload();
+  await expect(heading).toBeVisible();
+});
+
+test('signing in works before the scripts have loaded, and never leads to another site', async ({
+  page,
+}) => {
+  const user = await register();
+  let load = () => {};
+  const loading = new Promise<void>((resolve) => (load = resolve));
+  await page.route('**/*.js', async (route) => {
+    await loading;
+    await route.continue();
+  });
+  const path = '/login?next=/.//example.com';
+  await page.goto(path, { waitUntil: 'commit' });
+  await signIn(page, user);
+  await page.waitForTimeout(300);
+  // The password must not get into the address, the history or a log.
+  await expect(page).toHaveURL(path);
+  load();
   await expect(page).toHaveURL('/projects');
 });
 

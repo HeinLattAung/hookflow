@@ -75,7 +75,15 @@ describe('api', () => {
     await expect(api.api('/bad')).rejects.toMatchObject({
       status: 400,
       message: 'Event types: is bad. Other',
+      fields: { eventTypes: 'Is bad' },
     });
+    // A form shows what is about its fields there, and the rest as a whole.
+    const wrong = new api.ApiError(400, 'URL: x', { url: 'X' }, true);
+    expect(api.fieldError(wrong, 'url')).toBe('X');
+    expect(api.otherError(wrong, 'url')).toBeNull();
+    expect(api.otherError(wrong, 'name')).toBe(wrong);
+    const mixed = new api.ApiError(400, 'URL: x. Other', { url: 'X' });
+    expect(api.otherError(mixed, 'url')).toBe(mixed);
     expect(await api.api('/empty')).toBeUndefined();
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('x')));
     await expect(api.api('/a')).rejects.toMatchObject({ status: 0 });

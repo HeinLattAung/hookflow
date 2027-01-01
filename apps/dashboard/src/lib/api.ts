@@ -1,10 +1,15 @@
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+import { API_URL } from './api-url';
+
+export { API_URL };
 
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** What is wrong with which field, by its name in the API. */
+    readonly fields: Record<string, string> = {},
+    /** Whether `fields` says everything that `message` does. */
+    readonly isAboutFields = false,
   ) {
     super(message);
   }
@@ -124,22 +129,52 @@ async function readToken(response: Response): Promise<void> {
 async function readText(response: Response): Promise<string> {
   const text = await response.text();
   if (response.ok) return text;
-  throw new ApiError(response.status, messageOf(text, response.status));
+  const messages = messagesOf(text);
+  const fields = Object.fromEntries(
+    messages.flatMap((message) => {
+      const match = FIELD.exec(message);
+      if (!match) return [];
+      return [[match[1]!, upperFirst(message.slice(match[0].length + 2))]];
+    }),
+  );
+  throw new ApiError(
+    response.status,
+    messages.map(readable).join('. ') || `The API answered ${response.status}`,
+    fields,
+    messages.length > 0 && messages.every((message) => FIELD.test(message)),
+  );
 }
 
-function messageOf(text: string, status: number): string {
+function messagesOf(text: string): string[] {
   try {
     const { message } = JSON.parse(text) as { message?: unknown };
-    if (message) return [message].flat().map(String).map(readable).join('. ');
+    return message ? [message].flat().map(String) : [];
   } catch {
-    // not JSON
+    return []; // not JSON
   }
-  return `The API answered ${status}`;
 }
+
+/** The field in "subscribedEvents.1: must be...", before the colon. */
+const FIELD = /^([a-z][a-zA-Z]*)(\.\d+)*(?=: )/;
+const upperFirst = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 
 /** "subscribedEvents.1: must be..." becomes "Subscribed events: must be..." */
 const readable = (message: string) =>
-  message.replace(/^([a-z][a-zA-Z]*)(\.\d+)*(?=: )/, (_, field: string) => {
-    const words = field.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
-    return words[0]!.toUpperCase() + words.slice(1);
-  });
+  message.replace(FIELD, (_, field: string) =>
+    field === 'url'
+      ? 'URL'
+      : upperFirst(field.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)),
+  );
+
+/** What the API says about one field of a form, for the place below it. */
+export const fieldError = (error: Error | null, field: string) =>
+  error instanceof ApiError ? error.fields[field] : undefined;
+
+/** The error, unless the form shows all of it below these fields. */
+export const otherError = (error: Error | null, ...shown: string[]) =>
+  error instanceof ApiError &&
+  error.isAboutFields &&
+  Object.keys(error.fields).every((field) => shown.includes(field))
+    ? null
+    : error;

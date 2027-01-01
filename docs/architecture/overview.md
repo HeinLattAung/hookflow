@@ -42,6 +42,7 @@ Prometheus and Grafana [watch both processes](observability.md).
 | [Dashboard](dashboard.md)           | How does it sign in, update and count?                   |
 | [Observability](observability.md)   | Which metrics and alerts exist?                          |
 | [Testing](testing.md)               | What is tested, and how does it behave under load?       |
+| [Performance](performance.md)       | How heavy and how smooth is the dashboard?               |
 
 ## Rules the design depends on
 

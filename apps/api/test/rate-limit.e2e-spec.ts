@@ -4,6 +4,7 @@ import { Logger } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { PrismaService } from '../src/database/prisma.service.js';
 import { LIMITS, RateLimiter } from '../src/rate-limit/rate-limiter.js';
 import { createApp, PASSWORD, TestUser } from './helpers.js';
 
@@ -114,6 +115,49 @@ describe('rate limits (e2e)', () => {
 
     await redis.set(`ratelimit:user:${owner.id}`, Date.now() + 80_000);
     await owner.call('get', '/v1/me').expect(429);
+  });
+
+  it('stops an address that tries wrong API keys', async () => {
+    const owner = await TestUser.register(app);
+    const project = await owner.createProject(await owner.createOrganization());
+    const path = `/v1/projects/${project}/api-keys`;
+    const create = async () => {
+      const { body } = await owner.call('post', path, { name: 'Test' });
+      return body as { id: string; key: string };
+    };
+    const check = (ip: string, key: string) =>
+      request(app.getHttpServer())
+        .get('/v1/api-key')
+        .set('X-Forwarded-For', ip)
+        .set('Authorization', `Bearer ${key}`);
+    const [known, unknown] = [await create(), await create()];
+    await check('203.0.113.8', known.key).expect(200);
+
+    const lookup = vi.spyOn(app.get(PrismaService).apiKey, 'findUnique');
+    const results = await Promise.all(
+      Array.from({ length: LIMITS.unknownKey.count + 20 }, (_, i) =>
+        check('203.0.113.8', `hf_live_wrong${i}`),
+      ),
+    );
+    const refused = results.filter(({ status }) => status === 429);
+    // One allowance went to the known key. A few refill while this runs.
+    expect(refused.length).toBeGreaterThanOrEqual(15);
+    expect(refused[0]!.get('Retry-After')).toBe('1');
+    expect(results.length - refused.length).toBe(lookup.mock.calls.length);
+
+    // A key that has worked before still works, from the same address too.
+    for (let i = 0; i < 5; i++) {
+      await check('203.0.113.8', known.key).expect(200);
+    }
+    await use('unknownKey', '203.0.113.9', LIMITS.unknownKey.count);
+    await check('203.0.113.9', unknown.key).expect(429);
+    await check('203.0.113.10', unknown.key).expect(200);
+
+    // Revoking works at once, and then the key is unknown again.
+    await owner.call('delete', `${path}/${known.id}`).expect(204);
+    await use('unknownKey', '203.0.113.11', LIMITS.unknownKey.count);
+    await check('203.0.113.11', known.key).expect(401);
+    await check('203.0.113.11', known.key).expect(429);
   });
 
   it('allows exactly the limit when requests race, then refills', async () => {

@@ -1,167 +1,33 @@
 'use client';
 
-import { AlertDialog } from '@base-ui/react/alert-dialog';
-import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
-import { ChevronDown, KeyRound, type LucideIcon } from 'lucide-react';
-import { type ReactNode, useRef, useState } from 'react';
-import { Button, CopyButton, Notice } from './ui';
+import { ChevronDown, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { later } from './later';
+import { Button } from './ui';
 
 export const BACKDROP =
-  'fixed inset-0 bg-frame/50 supports-[-webkit-touch-callout:none]:absolute supports-[-webkit-touch-callout:none]:min-h-dvh';
-const POPUP =
-  'floats fixed top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-dialog p-6 outline-none';
-const TITLE = 'mb-4 text-section font-semibold';
+  'dims fixed inset-0 bg-frame/50 supports-[-webkit-touch-callout:none]:absolute supports-[-webkit-touch-callout:none]:min-h-dvh';
 
-/** Mount it to open it. Escape, a click outside and finishing call onClose. */
-export function Dialog({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <BaseDialog.Root open onOpenChange={(open) => !open && onClose()}>
-      <BaseDialog.Portal>
-        <BaseDialog.Backdrop className={BACKDROP} />
-        <BaseDialog.Popup data-modal className={POPUP}>
-          <BaseDialog.Title className={TITLE}>{title}</BaseDialog.Title>
-          {children}
-        </BaseDialog.Popup>
-      </BaseDialog.Portal>
-    </BaseDialog.Root>
-  );
-}
-
-/**
- * Asks before something that cannot be undone or reaches many receivers.
- * A click outside does not close it.
- */
-export function Confirm({
-  title,
-  action,
-  kind = 'danger',
-  busy,
-  disabled,
-  error,
-  onConfirm,
-  onClose,
-  children,
-}: {
-  title: string;
-  action: string;
-  kind?: 'primary' | 'danger';
-  busy: boolean;
-  /** Until something in the dialog is filled in. */
-  disabled?: boolean;
-  error: Error | null;
-  onConfirm: () => void;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <AlertDialog.Root open onOpenChange={(open) => !open && onClose()}>
-      <AlertDialog.Portal>
-        <AlertDialog.Backdrop className={BACKDROP} />
-        <AlertDialog.Popup data-modal className={POPUP}>
-          <AlertDialog.Title className={TITLE}>{title}</AlertDialog.Title>
-          <div className="space-y-5">
-            <AlertDialog.Description render={<div />} className="text-soft">
-              {children}
-            </AlertDialog.Description>
-            <Notice error={error} />
-            <Actions>
-              <Button onClick={onClose}>Cancel</Button>
-              <Button
-                kind={kind}
-                busy={busy}
-                disabled={disabled}
-                onClick={onConfirm}
-              >
-                {action}
-              </Button>
-            </Actions>
-          </div>
-        </AlertDialog.Popup>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
-  );
-}
-
-/** The buttons at the end of a dialog or form, the main one last. */
-export const Actions = ({ children }: { children: ReactNode }) => (
-  <div className="flex flex-wrap justify-end gap-2">{children}</div>
+const dialogs = () => import('./dialogs');
+export const Dialog = later(() => dialogs().then(({ Dialog }) => Dialog));
+export const Confirm = later(() => dialogs().then(({ Confirm }) => Confirm));
+export const SecretDialog = later(() =>
+  dialogs().then(({ SecretDialog }) => SecretDialog),
 );
 
 /**
- * A key or secret that the API returns only once. It cannot be closed by
- * accident, and asks again if nothing was copied.
+ * The buttons at the end of a dialog, the main one last. They stay in sight
+ * where the dialog is higher than the screen.
  */
-export function SecretDialog({
-  title,
-  secret,
-  onClose,
-  children,
-}: {
-  title: string;
-  secret: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const [isCopied, setIsCopied] = useState(false);
-  const [isWarned, setIsWarned] = useState(false);
-  const copyRef = useRef<HTMLButtonElement>(null);
-  const leave = () => (isCopied ? onClose() : setIsWarned(true));
-  const isWarning = isWarned && !isCopied;
-  return (
-    <AlertDialog.Root open onOpenChange={(open) => !open && leave()}>
-      <AlertDialog.Portal>
-        <AlertDialog.Backdrop className={BACKDROP} />
-        <AlertDialog.Popup data-modal className={POPUP} initialFocus={copyRef}>
-          <AlertDialog.Title className={TITLE}>{title}</AlertDialog.Title>
-          <div className="space-y-5">
-            <AlertDialog.Description className="text-soft">
-              {children}
-            </AlertDialog.Description>
-            <code
-              className="block rounded-code bg-tint p-4 break-all"
-              // Selected and copied by hand is as good as the button.
-              onCopy={() => setIsCopied(true)}
-            >
-              {secret}
-            </code>
-            <p
-              role="status"
-              className={`flex gap-2.5 font-medium ${isWarning ? 'text-red' : ''}`}
-            >
-              <KeyRound className="mt-0.5 size-4.5 shrink-0" aria-hidden />
-              {isWarning
-                ? 'You have not copied it yet. Nobody can show it to you later.'
-                : 'Save it now. HookFlow will not show it again.'}
-            </p>
-            <Actions>
-              <CopyButton
-                ref={copyRef}
-                text={secret}
-                kind={isCopied ? 'secondary' : 'primary'}
-                onCopied={() => setIsCopied(true)}
-              />
-              <Button
-                kind={isCopied ? 'primary' : 'secondary'}
-                onClick={isWarning ? onClose : leave}
-              >
-                {isWarning ? 'Close without copying' : 'Done'}
-              </Button>
-            </Actions>
-          </div>
-        </AlertDialog.Popup>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
-  );
-}
+export const Actions = ({ children }: { children: ReactNode }) => (
+  <div
+    data-actions
+    className="sticky bottom-0 z-1 -mx-6 -mt-3 bg-ground px-6 pt-3 pb-6 flex flex-wrap justify-end gap-2"
+  >
+    {children}
+  </div>
+);
 
 export const MENU_ITEM =
   'flex min-h-9 cursor-default items-center gap-2.5 rounded-code py-1.5 pr-4 pl-2.5 outline-none select-none data-highlighted:bg-picked pointer-coarse:min-h-11';
@@ -180,7 +46,7 @@ export const MenuPopup = ({
       sideOffset={4}
       align={align}
     >
-      <BaseMenu.Popup className="floats max-h-(--available-height) min-w-44 origin-(--transform-origin) overflow-y-auto rounded-control p-1 outline-none">
+      <BaseMenu.Popup className="floats pops max-h-(--available-height) min-w-44 origin-(--transform-origin) overflow-y-auto rounded-control p-1 outline-none">
         {children}
       </BaseMenu.Popup>
     </BaseMenu.Positioner>
@@ -210,7 +76,7 @@ export function Menu({
     <BaseMenu.Root modal={false}>
       <BaseMenu.Trigger aria-label={label} render={<Button />}>
         {text}
-        <ChevronDown aria-hidden />
+        <ChevronDown className="turns" aria-hidden />
       </BaseMenu.Trigger>
       <MenuPopup align="end">
         {items.map(({ text, icon: Icon, onSelect, danger }) => (

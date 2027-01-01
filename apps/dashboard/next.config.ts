@@ -1,4 +1,6 @@
 import type { NextConfig } from 'next';
+import { contentSecurityPolicy, SECURITY_HEADERS } from './src/lib/security';
+import { SHOWCASE } from './src/lib/showcase';
 
 // All data comes from the API in the browser, after sign-in. The server only
 // sends the pages, so there is nothing for it to cache.
@@ -6,7 +8,7 @@ const nextConfig: NextConfig = {
   // Without the API, these pages could only show errors.
   redirects: () =>
     Promise.resolve(
-      process.env.NEXT_PUBLIC_SHOWCASE === 'true'
+      SHOWCASE
         ? ['/login', '/register', '/projects/:path*'].map((source) => ({
             source,
             destination: '/',
@@ -19,17 +21,23 @@ const nextConfig: NextConfig = {
       {
         source: '/:path*',
         headers: [
-          // Nobody may show the dashboard inside another site (clickjacking).
-          {
-            key: 'Content-Security-Policy',
-            value:
-              "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
-          },
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Referrer-Policy', value: 'same-origin' },
+          ...SECURITY_HEADERS,
+          // The app sets its own for each request, in proxy.app.ts.
+          ...(SHOWCASE
+            ? [
+                {
+                  key: 'Content-Security-Policy',
+                  value: contentSecurityPolicy(),
+                },
+              ]
+            : []),
         ],
       },
     ]),
+  // Only the app has proxy.app.ts. The public page stays finished files, so
+  // that a visit starts no program.
+  pageExtensions: SHOWCASE ? ['tsx', 'ts'] : ['app.ts', 'tsx', 'ts'],
+  poweredByHeader: false,
   turbopack: {
     rules: {
       '*.css': {

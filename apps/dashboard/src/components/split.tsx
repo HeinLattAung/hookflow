@@ -5,12 +5,16 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   type KeyboardEvent,
+  memo,
   type ReactNode,
+  type RefObject,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { clockTime, dayName, fullTime } from '@/lib/format';
+import { moveFrom } from '@/lib/motion';
 
 const rowId = (id: string) => `row-${id}`;
 
@@ -55,7 +59,7 @@ export function Split({
     <div className="sm:-my-6 sm:-ml-6 sm:grid sm:grid-cols-[20rem_minmax(0,1fr)] md:grid-cols-[22rem_minmax(0,1fr)] lg:-ml-9 lg:grid-cols-[25rem_minmax(0,1fr)]">
       <section
         ref={listRef}
-        className={`border-line sm:sticky sm:top-0 sm:flex sm:h-dvh sm:flex-col sm:self-start sm:border-r ${openId ? 'max-sm:hidden' : ''}`}
+        className={`border-line sm:sticky sm:top-(--bar) sm:h-[calc(100dvh-var(--bar))] sm:self-start sm:overflow-y-auto sm:overscroll-contain sm:border-r tall:flex tall:flex-col ${openId ? 'max-sm:hidden' : ''}`}
       >
         {list}
       </section>
@@ -81,7 +85,7 @@ export function Split({
   );
 }
 
-/** The title and the filters. They stay while the rows scroll. */
+/** The title and the filters. They stay while the rows scroll, if it is tall. */
 export const ListHeader = ({
   title,
   children,
@@ -97,7 +101,7 @@ export const ListHeader = ({
 
 /** Everything under the header: rows, or why there are none. */
 export const ListBody = ({ children }: { children: ReactNode }) => (
-  <div className="max-sm:-mx-4 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:overscroll-contain">
+  <div className="max-sm:-mx-4 max-sm:overflow-clip tall:min-h-0 tall:flex-1 tall:overflow-y-auto tall:overscroll-contain">
     {children}
   </div>
 );
@@ -116,6 +120,96 @@ export interface ListItem {
   mark?: ReactNode;
 }
 
+/** A long list has hundreds, so each is drawn again only if it changes. */
+const ListRow = memo(function ListRow({
+  item: { id, createdAt, href, title, note, mark },
+  isOpen,
+  isTabStop,
+  onFocus,
+}: {
+  item: ListItem;
+  isOpen: boolean;
+  isTabStop: boolean;
+  onFocus: (id: string) => void;
+}) {
+  return (
+    <li className="relative border-t border-line">
+      {isOpen && (
+        <span data-picked className="absolute inset-0 -z-1 bg-picked" />
+      )}
+      <Link
+        id={rowId(id)}
+        href={href}
+        prefetch={false}
+        scroll={false}
+        tabIndex={isTabStop ? 0 : -1}
+        onFocus={() => onFocus(id)}
+        aria-current={isOpen ? 'true' : undefined}
+        className={`grid min-h-14 scroll-my-10 grid-cols-[minmax(0,1fr)_auto_4rem] items-center gap-3 px-4 py-2 focus-visible:-outline-offset-2 sm:px-6 lg:pl-9 ${isOpen ? '' : 'hover:bg-tint'}`}
+      >
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{title}</span>
+          <span className="block truncate text-small text-soft">{note}</span>
+        </span>
+        <span>{mark}</span>
+        <time
+          dateTime={createdAt}
+          title={fullTime(createdAt)}
+          className="text-end text-small whitespace-nowrap text-soft"
+        >
+          {clockTime(createdAt)}
+        </time>
+      </Link>
+    </li>
+  );
+});
+
+const topOf = (element: Element) => element.getBoundingClientRect().top;
+
+/** New rows come out from under the heading and push the others down. */
+function useSlidingRows(
+  root: RefObject<HTMLDivElement | null>,
+  items: ListItem[],
+) {
+  const newest = useRef<string>(undefined);
+  useLayoutEffect(() => {
+    const before = newest.current;
+    newest.current = items[0]?.id;
+    const list = root.current;
+    if (!list || !before || before === newest.current) return;
+    const [first, old] = [newest.current ?? '', before].map((id) =>
+      document.getElementById(rowId(id)),
+    );
+    if (!first || !old) return;
+    // Someone who has scrolled down reads there, and the browser keeps the place.
+    const top = Math.max(0, topOf(list.parentElement!));
+    if (topOf(list) < top - 1) return;
+    // After many at once, only the end of the way is shown.
+    const y = Math.max(topOf(first) - topOf(old), -200);
+    for (const [index, day] of [...list.children].entries()) {
+      moveFrom(index === 0 ? day.lastElementChild : day, { y }, 300);
+    }
+  }, [root, items]);
+}
+
+/** The colour of the open row moves from the row that was open before. */
+function useSlidingPick(
+  root: RefObject<HTMLDivElement | null>,
+  openId: string | undefined,
+) {
+  const last = useRef(openId);
+  useLayoutEffect(() => {
+    const before = last.current && document.getElementById(rowId(last.current));
+    last.current = openId;
+    const pick = root.current?.querySelector('[data-picked]');
+    // Hidden on a phone, where the details have the whole screen.
+    if (!before || !pick || !before.offsetParent) return;
+    const y = topOf(before) - topOf(pick);
+    // From far away it would only flash across the screen.
+    if (Math.abs(y) < 400) moveFrom(pick, { y });
+  }, [root, openId]);
+}
+
 /**
  * Rows by day, newest first. For the Tab key they are one stop, so the details
  * are one step away: the arrow keys move between rows.
@@ -126,10 +220,14 @@ export function List({
   openId,
 }: {
   label: string;
+  /** The same objects as long as nothing changes, for example from useMemo. */
   items: ListItem[];
   openId: string | undefined;
 }) {
   const router = useRouter();
+  const root = useRef<HTMLDivElement>(null);
+  useSlidingRows(root, items);
+  useSlidingPick(root, openId);
   const [focusedId, setFocusedId] = useState<string>();
   const tabStop =
     [focusedId, openId].find((id) => items.some((item) => item.id === id)) ??
@@ -155,41 +253,21 @@ export function List({
 
   const days = Map.groupBy(items, ({ createdAt }) => dayName(createdAt));
   return (
-    <div role="group" aria-label={label} onKeyDown={onKeyDown}>
+    <div ref={root} role="group" aria-label={label} onKeyDown={onKeyDown}>
       {[...days].map(([day, rows]) => (
         <section key={day}>
-          <h2 className="sticky top-0 z-1 bg-ground px-4 py-2 text-small font-medium text-soft sm:px-6 lg:pl-9">
+          <h2 className="sticky top-0 z-1 bg-ground px-4 max-sm:top-(--bar) py-2 text-small font-medium text-soft sm:px-6 lg:pl-9">
             {day}
           </h2>
-          <ul>
-            {rows.map(({ id, createdAt, href, title, note, mark }) => (
-              <li key={id} className="border-t border-line">
-                <Link
-                  id={rowId(id)}
-                  href={href}
-                  prefetch={false}
-                  scroll={false}
-                  tabIndex={id === tabStop ? 0 : -1}
-                  onFocus={() => setFocusedId(id)}
-                  aria-current={id === openId ? 'true' : undefined}
-                  className={`grid min-h-14 scroll-my-10 grid-cols-[minmax(0,1fr)_auto_4rem] items-center gap-3 px-4 py-2 focus-visible:-outline-offset-2 sm:px-6 lg:pl-9 ${id === openId ? 'bg-picked' : 'hover:bg-tint'}`}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{title}</span>
-                    <span className="block truncate text-small text-soft">
-                      {note}
-                    </span>
-                  </span>
-                  <span>{mark}</span>
-                  <time
-                    dateTime={createdAt}
-                    title={fullTime(createdAt)}
-                    className="text-end text-small whitespace-nowrap text-soft"
-                  >
-                    {clockTime(createdAt)}
-                  </time>
-                </Link>
-              </li>
+          <ul className="isolate">
+            {rows.map((item) => (
+              <ListRow
+                key={item.id}
+                item={item}
+                isOpen={item.id === openId}
+                isTabStop={item.id === tabStop}
+                onFocus={setFocusedId}
+              />
             ))}
           </ul>
         </section>

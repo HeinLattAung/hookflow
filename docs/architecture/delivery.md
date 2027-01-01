@@ -63,6 +63,19 @@ The status line decides the result. If the body then stalls, a 2xx still counts:
 
 `GET /v1/projects/:projectId/deliveries/:deliveryId` shows a delivery and its attempts. In lists, `attemptTimes` has the start of each finished attempt.
 
+## Slow endpoints
+
+A worker has 50 places for attempts. At most 40 go to endpoints that are slow or not known yet, so an endpoint that answers quickly always finds a free one. Deliveries without a place wait and are not counted as attempted. [How the places are shared](../decisions/0007-places-for-slow-endpoints.md)
+
+`pnpm test:slow` measures it with real processes: 30 endpoints that never answer and 600 deliveries for them, while two other customers each send 10 events a second. On 2026-12-31:
+
+| Another customer's events         | Before   | Now   |
+| --------------------------------- | -------- | ----- |
+| Arrived within 25 seconds         | 0 of 250 | All   |
+| Wait of 95%, endpoint known       | 28 s     | 0.5 s |
+| Longest wait, endpoint known      | 30 s     | 0.5 s |
+| Longest wait, endpoint never seen | 30 s     | 1.5 s |
+
 ## Duplicates and crashes
 
 - **Duplicate jobs:** the claim is one conditional update, so only one worker gets the delivery.
@@ -81,4 +94,4 @@ The status line decides the result. If the body then stalls, a 2xx still counts:
 
 ## Known gaps
 
-- **Slow endpoints can delay others.** A worker makes 20 attempts at once. Twenty endpoints that never answer block it for up to 10 seconds. Running more workers helps; limits per endpoint do not exist yet.
+- **A worker has to learn which endpoints are slow.** After it starts, new endpoints can wait a few seconds if many silent ones have a backlog.

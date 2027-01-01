@@ -10,11 +10,13 @@ The recording shows the real app ([as a video](docs/media/demo.mp4)). The [case 
 
 ## Highlights
 
-- **No accepted event gets lost, even in a crash.** Under 400 events a second with the only worker killed halfway, all 16,001 accepted events arrived. 18 of them arrived twice: delivery is at least once, and the receiver can tell by the event ID. [Results and setup](docs/architecture/testing.md#results-under-load)
+- **No accepted event gets lost, even in a crash.** Under 400 events a second with the only worker killed halfway, all 16,001 accepted events arrived. 4 of them arrived twice: delivery is at least once, and the receiver can tell by the event ID. [Results and setup](docs/architecture/testing.md#results-under-load)
 - **Failures are handled.** Five attempts with growing, randomized waits, then a dead letter that can be replayed, one by one or in bulk. [Reliability](docs/architecture/reliability.md)
 - **Customers' URLs are treated as hostile.** The worker checks the address it really connects to, so webhooks cannot reach private networks. [Security](docs/architecture/security.md)
+- **One customer's dead server does not slow down the others.** Endpoints that never answer can fill only a part of each worker. [Slow endpoints](docs/architecture/delivery.md#slow-endpoints)
 - **Tenants are separated by the database**, not only by code: every key of a project's data includes the project. [Database](docs/architecture/database.md#multi-tenancy)
 - **Tested as a whole.** Unit, API, integration, browser and load tests, with Prometheus alerts that have tests too. [Testing](docs/architecture/testing.md)
+- **Fast, with limits that a test checks.** With a million events, lists open in about 10 ms. Motion stays smooth on a computer that is four times slower. [Performance](docs/architecture/performance.md)
 - **A dashboard with its own design.** It works on a phone and with the keyboard alone, and every page is checked for accessibility in light and dark. [The rules](DESIGN.md)
 
 ## The dashboard
@@ -100,11 +102,11 @@ Start with the [architecture](docs/architecture/overview.md). It has a diagram a
 | `packages/shared`   | Signatures, encryption and address checks     |
 | `packages/metrics`  | Prometheus metrics for the API and worker     |
 | `packages/sdk`      | Node.js SDK                                   |
-| `tests`             | Browser and load tests, and the demo recorder |
+| `tests`             | Browser, speed and load tests, demo recorder  |
 | `monitoring`        | Prometheus, alerts and the Grafana dashboard  |
 
 `pnpm check` runs formatting, lint, type checks, tests and builds in temporary databases. It needs `pnpm infra:up`.
 
 ## Limits
 
-This is a portfolio project. Only its public page is online. The app runs locally and in CI, and has never run in production. There is no email (so no password reset) and no cleanup of old data. Accessibility was checked with a program and the keyboard, not with a real screen reader. The [case study](docs/case-study.md#what-is-missing) and each architecture page list what is missing.
+This is a portfolio project. Only its public page is online. The app runs locally and in CI, and has never run in production. There is no email (so no password reset), and events are kept forever. Accessibility was checked with a program and the keyboard, not with a real screen reader. The [case study](docs/case-study.md#what-is-missing) and each architecture page list what is missing.

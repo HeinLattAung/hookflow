@@ -42,8 +42,11 @@ Everything outside public unicast space is refused: private, loopback, link-loca
 | Login: many addresses, one target | Account             | 100 an hour                      |
 | Registration                      | Address             | 20 an hour                       |
 | Session refresh                   | Address             | 60 a minute                      |
+| API keys that never worked before | Address             | 100 a minute                     |
 
 A request over the limit gets a 429 with `Retry-After`.
+
+**Wrong API keys are stopped before the database is asked.** Each API process remembers which keys worked, and those skip this limit. So a neighbour behind the same address with a wrong key cannot block them. Every request still checks its key in PostgreSQL, so a revoked key stops working immediately.
 
 **The algorithm is GCRA**, a token bucket that needs one number per key. It runs as a script inside Redis, so requests that race through several API processes are counted correctly. Unlike a fixed window, it has no boundary where double the limit fits.
 
@@ -78,10 +81,14 @@ On 2026-12-26:
 - A delivery to `https://example.com` over real DNS and TLS: reached it, and it answered 405.
 - Both kinds of rotation with deliveries before, during and after: every signature was valid.
 
+## Scripts in the dashboard
+
+If somebody got a script into a page, it could act as the signed-in user. So the browser runs only scripts that belong to HookFlow, sends data only to its API, and has the camera, microphone, location and other unused features turned off. Tests put scripts, event handlers, forms and frames into the pages and check that none works. [Why it is built this way](../decisions/0006-browser-protection.md)
+
 ## Known gaps
 
 - **Plain `http` URLs are allowed.** The signature still protects them from changes, but not from readers on the way.
 - **The encryption key is an environment variable.** A key management service would be safer, but costs money.
-- **Wrong API keys are not limited.** They cannot be guessed, but each try costs a database lookup. A reverse proxy should limit requests per address.
+- **Wrong API keys are limited per address, not overall.** Someone with many addresses can still cause many lookups, but no guess can succeed. After an API restart, a correct key can get a 429 for a moment if its address is sending many wrong ones.
 - **Webhooks per endpoint are not limited**, so a customer could point many events at someone else's public server. Real services make customers prove that they own the address.
 - **`JWT_ACCESS_SECRET` has no gradual rotation.** Changing it makes everyone's access token invalid, and the dashboard has to refresh it.

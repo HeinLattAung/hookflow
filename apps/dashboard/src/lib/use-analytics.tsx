@@ -1,15 +1,16 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Segments } from '@/components/forms';
+import { Segments } from '@/components/segments';
 import { api } from './api';
 import type { Analytics } from './types';
 import { useFilters } from './use-filters';
 import { useProject } from './use-project';
 
-const PERIODS: Record<string, string> = {
-  '1h': 'hour',
-  '24h': '24 hours',
-  '7d': '7 days',
-  '30d': '30 days',
+/** A longer period costs more to count, and a few seconds change less in it. */
+const PERIODS: Record<string, { name: string; refreshMs: number }> = {
+  '1h': { name: 'hour', refreshMs: 5000 },
+  '24h': { name: '24 hours', refreshMs: 5000 },
+  '7d': { name: '7 days', refreshMs: 15_000 },
+  '30d': { name: '30 days', refreshMs: 30_000 },
 };
 
 /** The numbers of the period in the URL, and the control that changes it. */
@@ -17,6 +18,7 @@ export function useAnalytics() {
   const { projectId, path } = useProject();
   const { filters, set } = useFilters('range');
   const range = filters.range in PERIODS ? filters.range : '24h';
+  const { name, refreshMs } = PERIODS[range]!;
   const analytics = useQuery({
     queryKey: [projectId, 'analytics', range],
     queryFn: () => {
@@ -25,13 +27,13 @@ export function useAnalytics() {
         `${path}/analytics?range=${range}&utcOffset=${utcOffset}`,
       );
     },
-    refetchInterval: 5000,
+    refetchInterval: refreshMs,
     placeholderData: keepPreviousData,
   });
   return {
     analytics,
     /** For a sentence: "In the last 24 hours". */
-    period: PERIODS[range]!,
+    period: name,
     picker: (
       <Segments
         label="Period"

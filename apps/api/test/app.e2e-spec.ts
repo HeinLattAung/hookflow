@@ -24,6 +24,15 @@ describe('API (e2e)', () => {
       .get('/health/ready')
       .expect(200, { status: 'ok' }));
 
+  it('lets the browser remember what it may ask for', async () => {
+    const response = await request(app.getHttpServer())
+      .options('/v1/me')
+      .set('Origin', 'http://localhost:3000')
+      .set('Access-Control-Request-Method', 'GET')
+      .expect(204);
+    expect(response.headers['access-control-max-age']).toBe('7200');
+  });
+
   it('allows only the dashboard origin', async () => {
     const response = await request(app.getHttpServer())
       .get('/health')

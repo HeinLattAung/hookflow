@@ -2,9 +2,10 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api } from '@/lib/api';
+import { api, fieldError, otherError } from '@/lib/api';
 import { useProject } from '@/lib/use-project';
-import { Field, Select } from './forms';
+import { Field } from './forms';
+import { Select } from './select';
 import { Actions, Dialog, SecretDialog } from './overlays';
 import { Button, Notice } from './ui';
 
@@ -57,6 +58,7 @@ export function ApiKeyForm({ onClose }: { onClose: () => void }) {
           placeholder="Production server"
           hint="Where the key is used, so that you know later which one to revoke."
           maxLength={100}
+          error={fieldError(create.error, 'name')}
           required
         />
         <Select
@@ -70,7 +72,7 @@ export function ApiKeyForm({ onClose }: { onClose: () => void }) {
             ['365', 'In a year'],
           ]}
         />
-        <Notice error={create.error} />
+        <Notice error={otherError(create.error, 'name')} />
         <Actions>
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" kind="primary" busy={create.isPending}>

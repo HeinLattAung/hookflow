@@ -1,0 +1,8 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // Both write to .next, so at the same time one of them sometimes fails.
+    "typecheck": { "dependsOn": ["build"] }
+  }
+}

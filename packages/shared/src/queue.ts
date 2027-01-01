@@ -4,4 +4,6 @@ export const DELIVERY_QUEUE = 'deliveries';
 export interface DeliveryJob {
   projectId: string;
   deliveryId: string;
+  /** Missing only in jobs that an older version of the worker published. */
+  endpointId?: string;
 }

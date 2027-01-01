@@ -144,13 +144,13 @@ export default function Home() {
           <p className="max-w-[34em] text-title-phone leading-snug text-pretty sm:text-title sm:leading-snug">
             In a load test, 400 events a second went in, and the only worker was
             killed halfway. HookFlow accepted 16,001 events. None was lost, and
-            18 arrived twice.
+            4 arrived twice.
           </p>
           <p className="mt-5 max-w-prose text-soft">
             Twice, because a worker that dies while sending cannot say whether
             the webhook arrived, so another one sends it again. The event ID
             stays the same, and the receiver can ignore the copy. This was a run
-            of 40 seconds on one laptop on December 26, 2026. It shows the
+            of 40 seconds on one laptop on January 1, 2027. It shows the
             recovery, not years of operation.
           </p>
         </Section>

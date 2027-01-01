@@ -111,7 +111,10 @@ export function Timetable({
         <h2 className="text-section font-semibold">Deliveries over time</h2>
         {children}
       </div>
-      <div className="mt-2 mb-4 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-1 text-small text-soft">
+      {/* Room for three lines, so that picking a time does not move the chart. */}
+      <div
+        className={`mt-2 mb-4 flex items-center justify-between gap-x-4 text-small text-soft @min-[40rem]:min-h-11 ${asTable ? 'min-h-11' : 'min-h-16'}`}
+      >
         <p role="status">
           {picked ? (
             <>
@@ -128,7 +131,7 @@ export function Timetable({
         </p>
         <button
           type="button"
-          className="text-ink underline pointer-coarse:min-h-11"
+          className="shrink-0 text-ink underline pointer-coarse:min-h-11"
           onClick={() => {
             setAsTable(!asTable);
             setActive(null);
@@ -285,9 +288,12 @@ function LaneName({
       <Link
         href={href}
         title={url}
-        className="line-clamp-2 font-medium [overflow-wrap:anywhere] hover:underline pointer-coarse:py-3"
+        className="block font-medium [overflow-wrap:anywhere] hover:underline pointer-coarse:py-3"
       >
-        <UrlInTitle url={url} />
+        {/* Inside, because a cut line would show in the space of the link. */}
+        <span className="line-clamp-2">
+          <UrlInTitle url={url} />
+        </span>
       </Link>
       <p className="text-small text-soft">
         {!!counts?.dead && (
@@ -357,7 +363,13 @@ function Routes({
 }) {
   const since = Date.parse(analytics.since);
   const length = Date.parse(analytics.until) - since;
-  const percent = (ms: number) => (ms / length) * 100;
+  const percent = (ms: number) => Math.min((ms / length) * 100, 100);
+  /** At the edges of the lane, a mark moves inside instead of being cut. */
+  const shiftOf = (time: string) => {
+    const place = percent(Date.parse(time) - since);
+    if (place > 98) return '-translate-x-full';
+    return place < 2 ? '' : '-translate-x-1/2';
+  };
   return (
     <>
       {outagesOf(routes).map(({ start, end }) => (
@@ -377,8 +389,10 @@ function Routes({
         {routes.map((route, index) => {
           const { start, end } = spanOf(route);
           const { id, status, attemptTimes } = route;
+          const left = percent(start - since);
+          const width = percent(end - since) - left;
           const placeOf = (time: string) =>
-            `${((Date.parse(time) - start) / Math.max(end - start, 1)) * 100}%`;
+            `${((percent(Date.parse(time) - since) - left) / (width || 1)) * 100}%`;
           const last = attemptTimes.length - 1;
           return (
             <Link
@@ -391,8 +405,8 @@ function Routes({
               className="absolute h-3.5 px-2"
               style={{
                 // Wider than the line, so that a single mark is easy to hit.
-                left: `calc(${percent(start - since)}% - 0.5rem)`,
-                width: `calc(${percent(end - start)}% + 1rem)`,
+                left: `calc(${left}% - 0.5rem)`,
+                width: `calc(${width}% + 1rem)`,
                 top: TICK_HEIGHT + 16 + lines[index]! * LINE_HEIGHT,
               }}
             >
@@ -403,7 +417,7 @@ function Routes({
                 {attemptTimes.map((time, number) => (
                   <span
                     key={time}
-                    className={`absolute top-1.75 -translate-1/2 ${
+                    className={`absolute top-1.75 -translate-y-1/2 ${shiftOf(time)} ${
                       number < last || !ENDS[status]
                         ? 'size-1.75 rounded-full border-[1.5px] border-red bg-ground'
                         : ENDS[status]
@@ -413,7 +427,7 @@ function Routes({
                 ))}
                 {status === 'pending' && route.nextAttemptAt && (
                   <span
-                    className={`absolute top-1.75 -translate-1/2 bg-ground ${NEXT_ATTEMPT}`}
+                    className={`absolute top-1.75 -translate-y-1/2 bg-ground ${shiftOf(route.nextAttemptAt)} ${NEXT_ATTEMPT}`}
                     style={{ left: placeOf(route.nextAttemptAt) }}
                   />
                 )}
@@ -480,6 +494,10 @@ function Key({
 
 function Totals({ analytics }: { analytics: Analytics }) {
   const { buckets, bucketSeconds } = analytics;
+  // Failures first: a phone may not have room for every column.
+  const columns = [PARTS.at(-1)!, ...PARTS.slice(0, -1)].filter(
+    ([key]) => key !== 'canceled' || analytics.deliveries.canceled > 0,
+  );
   return (
     <div
       className="max-h-96 overflow-auto"
@@ -490,9 +508,9 @@ function Totals({ analytics }: { analytics: Analytics }) {
       <table className="w-full text-small">
         <thead className="sticky top-0 bg-ground text-soft">
           <tr>
-            <th className="py-1.5 pr-4">Period</th>
-            {PARTS.map(([key, name]) => (
-              <th key={key} className="py-1.5 pl-4 text-end">
+            <th className="py-1.5">Period</th>
+            {columns.map(([key, name]) => (
+              <th key={key} className="py-1.5 pl-2 text-end @min-[40rem]:pl-4">
                 {name}
               </th>
             ))}
@@ -501,11 +519,14 @@ function Totals({ analytics }: { analytics: Analytics }) {
         <tbody>
           {buckets.map((bucket) => (
             <tr key={bucket.start} className="border-t border-line">
-              <td className="py-1.5 pr-4 whitespace-nowrap">
-                {fullLabel(bucket.start, bucketSeconds)}
+              <td className="py-1.5 whitespace-nowrap">
+                <PeriodName start={bucket.start} seconds={bucketSeconds} />
               </td>
-              {PARTS.map(([key, , , value]) => (
-                <td key={key} className="py-1.5 pl-4 text-end">
+              {columns.map(([key, , , value]) => (
+                <td
+                  key={key}
+                  className="py-1.5 pl-2 text-end @min-[40rem]:pl-4"
+                >
                   {count(value(bucket))}
                 </td>
               ))}
@@ -548,9 +569,22 @@ function hasLabel(start: string, index: number, seconds: number): boolean {
 const shortLabel = (start: string, seconds: number) =>
   seconds > HOUR ? day(new Date(start)) : time(new Date(start));
 
-function fullLabel(start: string, seconds: number): string {
+function labelParts(start: string, seconds: number): [string, string] {
   const from = new Date(start);
-  if (seconds >= DAY) return day(from);
+  if (seconds >= DAY) return [day(from), ''];
   const to = new Date(from.getTime() + seconds * 1000);
-  return `${day(from)}, ${time(from)} to ${time(to)}`;
+  return [`${day(from)}, ${time(from)}`, ` to ${time(to)}`];
+}
+const fullLabel = (start: string, seconds: number) =>
+  labelParts(start, seconds).join('');
+
+/** In a narrow table only its start, which leaves room for the numbers. */
+function PeriodName({ start, seconds }: { start: string; seconds: number }) {
+  const [from, to] = labelParts(start, seconds);
+  return (
+    <>
+      {from}
+      <span className="@max-[40rem]:sr-only">{to}</span>
+    </>
+  );
 }

@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { Route, Status } from '@/components/delivery-status';
 import { Fetching, isMissing, Missing } from '@/components/states';
 import { Code, CopyButton } from '@/components/ui';
-import { UrlInRow } from '@/components/url';
+import { EventTypes, UrlInRow } from '@/components/url';
 import { fullTime } from '@/lib/format';
 import { formatJson } from '@/lib/json';
 import { useEvent } from '@/lib/use-event';
@@ -33,9 +33,9 @@ export function Event() {
   const { event, data } = query.data;
   const payload = formatJson(data);
   return (
-    <>
+    <div key={event.id} className="appears">
       <h2 className="text-title-phone font-semibold break-words @min-[35rem]:text-title">
-        {event.eventType}
+        <EventTypes text={event.eventType} />
       </h2>
       <p className="mt-2 text-soft">
         Received {fullTime(event.createdAt)}
@@ -71,6 +71,6 @@ export function Event() {
         <CopyButton text={payload} />
       </div>
       <Code>{payload}</Code>
-    </>
+    </div>
   );
 }

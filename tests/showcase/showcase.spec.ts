@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { attack, expectHeaders } from '../browser/attack.ts';
 import { problems } from '../browser/axe.ts';
 
 test('nothing on the page needs the API or an account', async ({
@@ -7,6 +8,12 @@ test('nothing on the page needs the API or an account', async ({
 }) => {
   const foreign: string[] = [];
   const failed: string[] = [];
+  const refused: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) {
+      refused.push(message.text());
+    }
+  });
   page.on('request', (request) => {
     if (!request.url().startsWith(baseURL!)) foreign.push(request.url());
   });
@@ -27,6 +34,15 @@ test('nothing on the page needs the API or an account', async ({
   await expect(page.getByText('HookFlow keeps trying')).toBeVisible();
   expect(foreign).toEqual([]);
   expect(failed).toEqual([]);
+  expect(refused).toEqual([]);
+});
+
+test('injected scripts do not run', async ({ page, request }) => {
+  expectHeaders((await request.get('/')).headers());
+  await attack(page, '/', async () => {
+    await page.getByRole('button', { name: 'Break the receiver' }).click();
+    await expect(page.getByText('HookFlow keeps trying')).toBeVisible();
+  });
 });
 
 test('the recording is there', async ({ page, request }) => {

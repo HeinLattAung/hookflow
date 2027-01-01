@@ -21,16 +21,17 @@ On Linux, containers cannot reach the loopback address of the host. Set `METRICS
 
 Each process serves `/metrics` on a port of its own, 9464 for the API and 9465 for the worker. The public API port does not have them.
 
-| Metric                                                           | Says                                                        |
-| ---------------------------------------------------------------- | ----------------------------------------------------------- |
-| `hookflow_http_request_duration_seconds`                         | Requests to the API by method, route and status             |
-| `hookflow_delivery_attempts_total`                               | Attempts by outcome (succeeded, retry, dead) and reason     |
-| `hookflow_webhook_duration_seconds`                              | How long receivers take                                     |
-| `hookflow_first_attempt_delay_seconds`                           | How long a delivery waits before HookFlow starts sending it |
-| `hookflow_deliveries_recovered_total`                            | Deliveries that lost their worker or their Redis job        |
-| `hookflow_outbox_due_rows`, `hookflow_outbox_oldest_due_seconds` | What has not reached the queue yet                          |
-| `hookflow_queue_jobs`                                            | Jobs in Redis by state                                      |
-| `hookflow_postgres_up`, `hookflow_redis_up`                      | Whether the worker reaches them                             |
+| Metric                                                           | Says                                                     |
+| ---------------------------------------------------------------- | -------------------------------------------------------- |
+| `hookflow_http_request_duration_seconds`                         | Requests to the API by method, route and status          |
+| `hookflow_delivery_attempts_total`                               | Attempts by outcome (succeeded, retry, dead) and reason  |
+| `hookflow_webhook_duration_seconds`                              | How long receivers take                                  |
+| `hookflow_first_attempt_delay_seconds`                           | How late the first attempt is, without waits on purpose  |
+| `hookflow_deliveries_postponed_total`                            | How often a delivery waited because its endpoint is slow |
+| `hookflow_deliveries_recovered_total`                            | Deliveries that lost their worker or their Redis job     |
+| `hookflow_outbox_due_rows`, `hookflow_outbox_oldest_due_seconds` | What has not reached the queue yet                       |
+| `hookflow_queue_jobs`                                            | Jobs in Redis by state                                   |
+| `hookflow_postgres_up`, `hookflow_redis_up`                      | Whether the worker reaches them                          |
 
 Memory, CPU and event loop metrics of Node.js come with them.
 

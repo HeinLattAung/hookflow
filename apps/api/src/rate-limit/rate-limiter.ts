@@ -29,6 +29,8 @@ export const LIMITS = {
   loginAccount: { count: 100, seconds: 60 * 60 },
   register: { count: 20, seconds: 60 * 60 },
   refresh: { count: 60, seconds: 60 },
+  /** One address using API keys that have not worked before. */
+  unknownKey: { count: 100, seconds: 60 },
 } satisfies Record<string, Limit>;
 
 // GCRA: one number per key, the time at which the allowance is full again.

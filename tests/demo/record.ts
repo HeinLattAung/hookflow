@@ -70,7 +70,8 @@ try {
   const latePage = `${DASHBOARD_URL}/projects/${project.projectId}/deliveries/${late.id}`;
   const save = async (tab: Page, name: string) => {
     await tab.waitForLoadState('networkidle');
-    await sleep(500);
+    // The first page draws its route for about a second.
+    await sleep(1500);
     await tab.screenshot({ path: resolve(media, `${name}.png`) });
   };
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -184,7 +185,7 @@ try {
   );
   await video.card(
     '16,001 events. 0 lost.',
-    'The load test sends 400 events a second and kills the worker halfway.\n18 arrived twice. That is the price of never losing one.',
+    'The load test sends 400 events a second and kills the worker halfway.\n4 arrived twice. That is the price of never losing one.',
     5500,
   );
   await video.save(resolve(media, 'demo'));

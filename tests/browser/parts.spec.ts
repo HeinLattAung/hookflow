@@ -1,4 +1,6 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { expectCheap, type Move, watchMotion } from './motion.ts';
 
 test('menus and dialogs work with the keyboard alone', async ({ page }) => {
   await page.goto('/design');
@@ -67,4 +69,83 @@ test('a long address keeps its end, which names the endpoint', async ({
     const end = page.getByText(name, { exact: true }).first();
     expect(await end.evaluate(isCut)).toBe(false);
   }
+});
+
+/** Uses every part that moves, and returns what moved during each action. */
+async function motion(page: Page) {
+  const take = await watchMotion(page);
+  await page.goto('/design');
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true });
+  const actions = {
+    'press a button': async () => {
+      await button('With an icon').hover();
+      await page.mouse.down();
+      await page.waitForTimeout(50);
+      await page.mouse.up();
+    },
+    'choose one of a few': () => button('Dark').click(),
+    'open and close a menu': async () => {
+      await button('More').click();
+      await expect(page.getByRole('menu')).toBeVisible();
+      await page.waitForTimeout(100);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toBeHidden();
+    },
+    'open and close a dialog': async () => {
+      await button('Open a dialog').click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.waitForTimeout(100);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+    },
+    'show a message': () => button('It worked').click(),
+  };
+  const moved: Record<string, Move[]> = {};
+  for (const [name, act] of Object.entries(actions)) {
+    await act();
+    await page.waitForTimeout(350);
+    moved[name] = await take();
+  }
+  return moved;
+}
+
+test('only cheap properties move, and only for a moment', async ({ page }) => {
+  for (const [action, moved] of Object.entries(await motion(page))) {
+    expectCheap(moved, action);
+  }
+});
+
+test('with reduced motion everything changes at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [action, moved] of Object.entries(await motion(page))) {
+    expect(moved, action).toEqual([]);
+  }
+});
+
+test('a closed dialog is only a picture until it is gone', async ({ page }) => {
+  await page.goto('/design');
+  await page.getByRole('button', { name: 'Open a dialog' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('URL').fill('https://typed.example.com');
+  const left = await page.evaluate(async () => {
+    const dialog = document.querySelector<HTMLElement>('[data-modal]')!;
+    [...dialog.querySelectorAll('button')]
+      .find((button) => button.textContent === 'Cancel')!
+      .click();
+    await new Promise(requestAnimationFrame);
+    return {
+      isShown: dialog.isConnected,
+      isInert: dialog.inert,
+      isModal: dialog.matches('[data-modal]'),
+      url: dialog.querySelector('input')!.value,
+    };
+  });
+  expect(left).toEqual({
+    isShown: true,
+    isInert: true,
+    isModal: false,
+    url: 'https://typed.example.com',
+  });
+  await expect(page.locator('body > [inert]')).toHaveCount(0);
 });

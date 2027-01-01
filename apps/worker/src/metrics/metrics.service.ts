@@ -33,6 +33,12 @@ export class MetricsService {
     registers: this.registers,
   });
 
+  readonly postponed = new Counter({
+    name: 'hookflow_deliveries_postponed_total',
+    help: 'Times a delivery waited because its endpoint is slow or busy',
+    registers: this.registers,
+  });
+
   readonly recovered = new Counter({
     name: 'hookflow_deliveries_recovered_total',
     help: 'Deliveries found after losing their worker or their job',

@@ -32,11 +32,13 @@ export async function startRecorder(page: Page, folder: string) {
 
     async say(text: string, readingMs = 900 + text.length * 48) {
       await page.evaluate(showCaption, text);
+      note(text);
       await sleep(readingMs);
     },
 
     async card(title: string, text: string, ms: number) {
       await page.evaluate(showCard, [title, text]);
+      note(title);
       await sleep(ms);
       await page.evaluate(() => document.querySelector('#demo-card')?.remove());
     },
@@ -95,6 +97,12 @@ export async function startRecorder(page: Page, folder: string) {
       ]);
     },
   };
+
+  /** Prints when it appears in the finished video, for the voice. */
+  function note(text: string): void {
+    const at = playTime(frames[0]?.time ?? Infinity, Date.now() / 1000);
+    console.log(`${at.toFixed(1)}s: ${text}`);
+  }
 
   function playTime(from: number, to: number): number {
     let seconds = 0;

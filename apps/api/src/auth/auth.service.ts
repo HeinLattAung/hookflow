@@ -9,7 +9,7 @@ import { hashPassword, verifyPassword } from './passwords.js';
 import { randomToken, sha256 } from './tokens.js';
 
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
-/** Two tabs may refresh at once. That is a lost race, not a stolen token. */
+/** How long a spent token is answered again, in case the answer was lost. */
 const REUSE_GRACE_MS = 10_000;
 
 export interface Session {
@@ -50,24 +50,31 @@ export class AuthService {
   /**
    * Swaps a refresh token for a new one. Each token works once: seeing a spent
    * one again means it was copied, so the whole session ends.
+   *
+   * The exception is an answer that never arrived, because the page was left or
+   * two tabs asked at once. For a few seconds the same token is answered again,
+   * until one of the answers is used. Using a second one means it was copied.
    */
   async refresh(refreshToken: string): Promise<Session> {
     const next = await this.withSession(refreshToken, async (tx, token) => {
       const now = new Date();
       if (token.revokedAt || token.expiresAt <= now) return null;
-      if (token.usedAt) {
-        if (now.getTime() - token.usedAt.getTime() > REUSE_GRACE_MS) {
-          await this.revokeFamily(tx, token.familyId);
-          this.logger.warn(`Refresh token reused by user ${token.userId}`);
-        }
+      const { id, usedAt, previousId } = token;
+      const isCopied = usedAt
+        ? now.getTime() - usedAt.getTime() > REUSE_GRACE_MS
+        : previousId && (await this.isAnswerUsed(tx, token, previousId));
+      if (isCopied) {
+        await this.revokeFamily(tx, token.familyId);
+        this.logger.warn(`Refresh token reused by user ${token.userId}`);
         return null;
       }
-      await tx.refreshToken.update({
-        where: { id: token.id },
-        data: { usedAt: now },
-      });
+      if (usedAt) {
+        if (await this.isAnswerUsed(tx, token, id)) return null;
+      } else {
+        await tx.refreshToken.update({ where: { id }, data: { usedAt: now } });
+      }
       // Same expiry: a session ends 30 days after login, however active it is.
-      return this.createRefreshToken(tx, token);
+      return this.createRefreshToken(tx, { ...token, previousId: id });
     });
     if (!next) throw new UnauthorizedException();
     return this.toSession(next);
@@ -107,6 +114,19 @@ export class AuthService {
     });
   }
 
+  /** Whether a token that replaced this one has been used. */
+  private async isAnswerUsed(
+    tx: Prisma.TransactionClient,
+    { familyId }: { familyId: string },
+    previousId: string,
+  ): Promise<boolean> {
+    const used = await tx.refreshToken.findFirst({
+      where: { familyId, previousId, usedAt: { not: null } },
+      select: { id: true },
+    });
+    return used !== null;
+  }
+
   private async revokeFamily(
     tx: Prisma.TransactionClient,
     familyId: string,
@@ -119,12 +139,23 @@ export class AuthService {
 
   private async createRefreshToken(
     tx: Prisma.TransactionClient,
-    session: { userId: string; familyId: string; expiresAt: Date },
+    session: {
+      userId: string;
+      familyId: string;
+      expiresAt: Date;
+      previousId?: string;
+    },
   ) {
-    const { userId, familyId, expiresAt } = session;
+    const { userId, familyId, expiresAt, previousId } = session;
     const refreshToken = randomToken();
     await tx.refreshToken.create({
-      data: { userId, familyId, expiresAt, tokenHash: sha256(refreshToken) },
+      data: {
+        userId,
+        familyId,
+        expiresAt,
+        previousId,
+        tokenHash: sha256(refreshToken),
+      },
     });
     return { userId, refreshToken, expiresAt };
   }

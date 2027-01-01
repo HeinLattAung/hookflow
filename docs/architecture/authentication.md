@@ -15,7 +15,7 @@ Login returns an access token in the body and a refresh token in a cookie. The c
 
 - **Each refresh token works once.** Refreshing returns a new one. PostgreSQL stores only hashes.
 - **Reuse ends the session.** A spent token that appears again was probably copied, so every token from that login is revoked.
-- **Except within 10 seconds.** Two tabs can refresh at the same moment. The loser gets a 401 and the session survives.
+- **Except when the answer was lost.** A page that is left while it refreshes never receives its new token. For 10 seconds the API answers the spent token again, until one of the answers is used. Each new token records which one it replaced, so using two answers to the same token also ends the session.
 - **A session ends 30 days after login**, however active it is.
 - **Logout takes effect for refresh at once**, but an access token already issued stays valid for up to 15 minutes. That is the cost of not checking the database for every token.
 
@@ -71,4 +71,4 @@ One test reads every route from the OpenAPI document and calls it as an outsider
 
 - **Registration reveals whether an email has an account.** Hiding that needs email verification, which needs an email service.
 - **No password reset or email verification**, for the same reason. Members can only be added once they have an account.
-- **Expired refresh tokens are not deleted yet.**
+- **A lost answer is repeated for 10 seconds only.** Someone who loses the connection at that moment and returns later has to sign in again. A longer time would give a copied token longer to work.
