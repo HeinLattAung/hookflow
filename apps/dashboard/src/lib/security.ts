@@ -33,8 +33,10 @@ export function contentSecurityPolicy(nonce?: string): string {
     'base-uri': ["'self'"],
     'form-action': ["'self'"],
   };
-  // Without a nonce, scripts/protect-pages.mts adds the rule for scripts.
-  if (!nonce) policy['script-src'] = ["'self'", "'unsafe-inline'"];
+  // The public page lists its scripts instead: scripts/build-public-page.mts.
+  if (!nonce) {
+    policy['script-src'] = ["'self'", process.env.SCRIPT_HASHES ?? ''];
+  }
   return Object.entries(policy)
     .map(([name, values]) => `${name} ${values.join(' ')}`)
     .join('; ');

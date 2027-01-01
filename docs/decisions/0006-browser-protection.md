@@ -17,7 +17,7 @@ If somebody finds a way to put a script into the dashboard, it can do everything
 ## Decision
 
 - **The app uses a nonce** ([proxy.app.ts](../../apps/dashboard/src/proxy.app.ts)). It has a running server anyway.
-- **The public page uses hashes** ([protect-pages.mts](../../apps/dashboard/scripts/protect-pages.mts)), added after the build. It stays a finished file, so it is as fast as before and a visit starts no program on Vercel.
+- **The public page uses hashes** ([build-public-page.mts](../../apps/dashboard/scripts/build-public-page.mts)), in a header. Next.js reads the headers before it writes the pages, so the page is built twice: once to learn the hashes, once with them. It stays a finished file, so it is as fast as before and a visit starts no program on Vercel.
 - **Everything else is the same for both** ([security.ts](../../apps/dashboard/src/lib/security.ts)): data goes only to HookFlow's API, forms only to HookFlow, no frames, no camera, microphone, location or payment, and other sites get no hold of the window.
 
 ## Consequences
@@ -25,5 +25,5 @@ If somebody finds a way to put a script into the dashboard, it can do everything
 - A script from another site, such as an analytics service, does not run until the policy names it.
 - `style` attributes stay allowed, because the drawings place their parts with them. An attacker could change how a page looks, but not load anything from elsewhere.
 - Browser tests fail when the policy refuses something that HookFlow needs.
-- The hashes depend on how Next.js writes its pages. The build stops if a page does not look as expected.
-- The hashes are a second policy inside the page. If a host served the pages as they were before they were added, everything would work, but without protection from inline scripts. So look for them after a deployment.
+- The hashes depend on how Next.js writes its pages. The build stops if the second build writes other scripts than the first.
+- At first the hashes were written into the finished pages after the build. Everything worked locally, but Vercel serves the pages as `next build` wrote them, so the live page had no protection from inline scripts. After a deployment, look at the live header: `curl -sI https://hookflow-khaki.vercel.app | grep -i content-security`.

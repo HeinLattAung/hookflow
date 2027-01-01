@@ -38,7 +38,15 @@ test('nothing on the page needs the API or an account', async ({
 });
 
 test('injected scripts do not run', async ({ page, request }) => {
-  expectHeaders((await request.get('/')).headers());
+  const headers = (await request.get('/')).headers();
+  expectHeaders(headers);
+  // In the header, because Vercel ignores changes to the finished pages.
+  expect(headers['content-security-policy']).toMatch(
+    /script-src 'self' 'sha256-[^;]+$/,
+  );
+  expect(headers['content-security-policy']).not.toMatch(
+    /script-src[^;]*unsafe/,
+  );
   await attack(page, '/', async () => {
     await page.getByRole('button', { name: 'Break the receiver' }).click();
     await expect(page.getByText('HookFlow keeps trying')).toBeVisible();

@@ -37,6 +37,7 @@ const nextConfig: NextConfig = {
   // Only the app has proxy.app.ts. The public page stays finished files, so
   // that a visit starts no program.
   pageExtensions: SHOWCASE ? ['tsx', 'ts'] : ['app.ts', 'tsx', 'ts'],
+  generateBuildId: () => process.env.BUILD_ID ?? null,
   poweredByHeader: false,
   turbopack: {
     rules: {
