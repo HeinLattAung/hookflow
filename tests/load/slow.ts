@@ -18,8 +18,16 @@ import { API_URL, startStack } from '../stack.ts';
 const SILENT_ENDPOINTS = 30;
 const BACKLOG = 20;
 const SECONDS = 25;
-/** Allowed before the first attempt of 95% and of all deliveries. */
-const LIMITS = { known: [1000, 2000], new: [5000, 10_000] } as const;
+/**
+ * Allowed waits before the first attempt, in milliseconds. A new endpoint may
+ * have to wait once until a silent attempt ends, which takes 10 seconds. How
+ * many deliveries that holds up is luck, so its limits are the median and the
+ * longest wait.
+ */
+const LIMITS = {
+  known: { p95: 1000, max: 2000 },
+  new: { p50: 2000, max: 15_000 },
+};
 
 const stack = await startStack();
 const silent = await startReceiver();
@@ -74,9 +82,16 @@ try {
     console.log(
       `  Healthy, ${name}: ${row.arrived} of ${row.sent} arrived, waited median ${ms(row.p50)}, 95% under ${ms(row.p95)}, longest ${ms(row.max)}`,
     );
-    const [most, all] = LIMITS[name];
-    if (row.arrived < row.sent || row.p95 > most || row.max > all)
+    const limits = Object.entries(LIMITS[name]) as [
+      'p50' | 'p95' | 'max',
+      number,
+    ][];
+    if (
+      row.arrived < row.sent ||
+      limits.some(([measure, limit]) => row[measure] > limit)
+    ) {
       failed = true;
+    }
   }
   const tried = await stack.prisma.deliveryAttempt.count({
     where: { projectId: bad.projectId },

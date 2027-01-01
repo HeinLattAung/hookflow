@@ -94,4 +94,4 @@ A worker has 50 places for attempts. At most 40 go to endpoints that are slow or
 
 ## Known gaps
 
-- **A worker has to learn which endpoints are slow.** After it starts, new endpoints can wait a few seconds if many silent ones have a backlog.
+- **A worker has to learn which endpoints are slow.** After it starts, a new endpoint can wait once for about 10 seconds if many silent ones have a backlog: until one of their attempts ends.
